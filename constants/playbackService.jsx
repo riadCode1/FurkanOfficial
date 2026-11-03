@@ -1,8 +1,8 @@
 import TrackPlayer, { Event } from 'react-native-track-player'
-<<<<<<< HEAD
-import { navigateToAdjacentSurah } from './trackNavigation'
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { SLEEP_TIMER_STORAGE_KEY } from './sleepTimer'
+
+let sleepTimerCheckStarted = false
 
 export const playbackService = async () => {
 	TrackPlayer.addEventListener(Event.RemotePlay, () => {
@@ -17,26 +17,20 @@ export const playbackService = async () => {
 		TrackPlayer.stop()
 	})
 
-	TrackPlayer.addEventListener(Event.RemoteNext, () => {
-<<<<<<< HEAD
-		void navigateToAdjacentSurah(1).catch((error) => {
-			console.error('Could not play the next Surah:', error)
-		})
-=======
-		TrackPlayer.skipToNext()
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-		
-	})
+	if (!sleepTimerCheckStarted) {
+		sleepTimerCheckStarted = true
+		setInterval(async () => {
+			try {
+				const endAt = Number(await AsyncStorage.getItem(SLEEP_TIMER_STORAGE_KEY))
+				if (!endAt || Date.now() < endAt) return
 
-	TrackPlayer.addEventListener(Event.RemotePrevious, () => {
-<<<<<<< HEAD
-		void navigateToAdjacentSurah(-1).catch((error) => {
-			console.error('Could not play the previous Surah:', error)
-		})
-=======
-		TrackPlayer.skipToPrevious()
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-	})
+				await AsyncStorage.removeItem(SLEEP_TIMER_STORAGE_KEY)
+				await TrackPlayer.pause()
+			} catch (error) {
+				console.warn('Could not check the sleep timer:', error)
+			}
+		}, 5000)
+	}
 
 	// TrackPlayer.addEventListener('playback-track-changed', async (data) => {
 		
@@ -50,8 +44,4 @@ export const playbackService = async () => {
 	// 	}
 	//   });
 	
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3

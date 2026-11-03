@@ -1,12 +1,9 @@
-import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import { View, StyleSheet, useWindowDimensions } from "react-native";
 import React from "react";
 import { router } from "expo-router";
 import { TouchableRipple } from "react-native-paper";
-<<<<<<< HEAD
 import { getReciterImage } from "../constants/reciterArtwork";
-=======
-import { dataArray } from "../constants/RecitersImages";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 import LottieView from "lottie-react-native";
 import { Colors } from "../constants/Colors";
 import { Image } from "expo-image";
@@ -67,13 +64,8 @@ const ReaderCard = ({ arab_name, languages, loading, name, id }) => {
                 style={styles.image}
                 contentFit="cover"
                 source={{
-<<<<<<< HEAD
                   uri: getReciterImage(id)
                     ? getReciterImage(id)
-=======
-                  uri: dataArray[id]?.image
-                    ? dataArray[id]?.image
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
                     : "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzCTMhnLo43ZCkuSoHwfvO8sj3nLMJLU9_EA&s",
                 }}
               />
@@ -118,10 +110,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   subtitle: {
-    color: "#B3B3B3",
+    color: "#B9C4B8",
   },
   title: {
-    color: "#FFFFFF",
+    color: "#F4F1E8",
     fontWeight: "bold",
   },
 });

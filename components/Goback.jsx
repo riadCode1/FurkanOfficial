@@ -1,42 +1,38 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, I18nManager, useWindowDimensions } from "react-native";
 import { TouchableRipple } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Colors } from "../constants/Colors";
+import { getThemePalette } from "../constants/Colors";
 import { router } from "expo-router";
+import { useGlobalContext } from "../context/GlobalProvider";
 
-<<<<<<< HEAD
 const Goback = ({ onPress, inline = false, style }) => {
-=======
-const Goback = () => {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   const { width } = useWindowDimensions();
   const leftPosition = width > 700 ? 32 : 16;
+  const { languages, themePalette } = useGlobalContext();
+  const palette = getThemePalette(themePalette).audioColors;
+  const styles = useMemo(() => createStyles(palette), [palette]);
+  const isRTL = languages || I18nManager.isRTL;
+  const edgePosition = isRTL
+    ? { right: leftPosition }
+    : { left: leftPosition };
+  const buttonStyle = inline
+    ? styles.inlineButton
+    : [styles.backButton, edgePosition];
 
   return (
     <TouchableRipple
-<<<<<<< HEAD
       accessibilityRole="button"
-      accessibilityLabel={I18nManager.isRTL ? "رجوع" : "Go back"}
+      accessibilityLabel={isRTL ? "رجوع" : "Go back"}
       onPress={onPress || (() => router.back())}
-      rippleColor="rgba(3, 218, 197, 0.2)"
-      style={[inline ? styles.inlineButton : styles.backButton, !inline && (I18nManager.isRTL ? { right: leftPosition } : { left: leftPosition }), style]}
+      rippleColor={palette.accentMuted}
+      style={[buttonStyle, style]}
       borderless={inline}
-=======
-      onPress={() => router.back()}
-      rippleColor="rgba(255, 255, 255, 0.2)"
-      style={[styles.backButton, { left: leftPosition }]}
-      borderless
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     >
       <MaterialIcons
-        name={I18nManager.isRTL ? "arrow-forward" : "arrow-back"}
+        name={ "arrow-back"}
         size={24}
-<<<<<<< HEAD
-        color={Colors.text}
-=======
-        color="white"
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+        color={palette.text}
       />
     </TouchableRipple>
   );
@@ -44,38 +40,29 @@ const Goback = () => {
 
 export default Goback;
 
-const styles = StyleSheet.create({
+const createStyles = (palette) => StyleSheet.create({
   backButton: {
     position: "absolute",
-    width: 48,
-    height: 48,
-    top: 44,
+    top: 50,
     zIndex: 99,
     elevation: 50,
+    width: 42,
+    height: 42,
     justifyContent: "center",
     alignItems: "center",
-<<<<<<< HEAD
-    backgroundColor: "rgba(7,20,38,0.86)",
+    backgroundColor: palette.elevated,
     borderWidth: 1,
-    borderColor: "rgba(3,218,197,0.35)",
-    borderRadius: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 8,
+    borderColor: palette.separator,
+    borderRadius: 21,
   },
   inlineButton: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: 21,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(3,218,197,0.1)",
+    backgroundColor: palette.elevated,
     borderWidth: 1,
-    borderColor: "rgba(3,218,197,0.24)",
-=======
-    backgroundColor: Colors.barbottom,
-    borderRadius: 50,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+    borderColor: palette.separator,
   },
 });

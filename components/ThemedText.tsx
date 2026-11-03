@@ -1,3 +1,5 @@
+import { translateChildren } from "@/constants/translateChildren";
+import { useAppLanguage } from "@/constants/languageContext";
 import React from 'react';
 import { Text, type TextProps } from 'react-native';
 
@@ -12,8 +14,10 @@ export function ThemedText({
   lightColor,
   darkColor,
   type = 'default',
+  children,
   ...rest
 }: ThemedTextProps) {
+  const language = useAppLanguage();
   return (
     <Text
       style={[
@@ -26,6 +30,8 @@ export function ThemedText({
         style,
       ]}
       {...rest}
-    />
+    >
+      {translateChildren(children, language)}
+    </Text>
   );
 }

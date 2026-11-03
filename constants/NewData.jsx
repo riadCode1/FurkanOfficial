@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const islamSobhiAudioFiles = Array.from({ length: 114 }, (_, index) => {
   const chapterId = index + 1;
   const paddedChapterId = String(chapterId).padStart(3, "0");
@@ -6,6 +5,16 @@ const islamSobhiAudioFiles = Array.from({ length: 114 }, (_, index) => {
   return {
     chapter_id: chapterId,
     audio_url: `https://cdn.mp3quran.net/audio/islam-sobhi/r1/${paddedChapterId}.mp3`,
+  };
+});
+
+const ahmadAlNufaisAudioFiles = Array.from({ length: 114 }, (_, index) => {
+  const chapterId = index + 1;
+  const paddedChapterId = String(chapterId).padStart(3, "0");
+
+  return {
+    chapter_id: chapterId,
+    audio_url: `https://cdn.mp3quran.net/audio/ahmad-nufais/r1/${paddedChapterId}.mp3`,
   };
 });
 
@@ -23,11 +32,17 @@ export const NewData = {
       audio_files: islamSobhiAudioFiles,
     },
     {
-=======
-export const NewData = {
-  "recitations": [
+      id: 1002,
+      reciter_name: "Ahmad Al Nufais",
+      style: "Murattal",
+      translated_name: {
+        name: "أحمد النفيس",
+        language_name: "arabic",
+      },
+      image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQGsew4Rxz2__TBttWCU8vysOA5kRyAox29JQY34I6BbInh8TEor_N4BVA&s=10",
+      audio_files: ahmadAlNufaisAudioFiles,
+    },
     {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       id: 10,
       reciter_name: "saud ash-shuraym",
       style: "Murattal",
@@ -470,6 +485,4 @@ export const newData2={
     },
   ],
 }
-
-
 

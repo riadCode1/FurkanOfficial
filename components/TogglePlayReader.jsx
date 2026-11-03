@@ -1,23 +1,18 @@
 import React from "react";
 import { TouchableRipple } from "react-native-paper";
-import { Colors } from "../constants/Colors";
+import { AudioColors } from "../constants/Colors";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useWindowDimensions } from "react-native";
 
-const TogglePlayReader = ({ isPlaying, togglePlayback, playAuto, Chapterid }) => {
+const TogglePlayReader = ({ isPlaying, togglePlayback, onPlay }) => {
   const { width } = useWindowDimensions();
 
-  // Adjust size dynamically based on screen width
-  const dynamicSize = width > 700 ? 56 : 48;
+  const dynamicSize = width > 700 ? 46 : 42;
 
   return (
     <TouchableRipple
-      onPress={
-        isPlaying
-          ? togglePlayback
-          : () => playAuto(1, Chapterid)
-      }
-      rippleColor="rgba(0, 209, 255, 0.2)"
+      onPress={isPlaying ? togglePlayback : onPlay}
+      rippleColor="rgba(214, 179, 106, 0.2)"
       style={[
         styles.playPauseButton,
         {
@@ -30,8 +25,8 @@ const TogglePlayReader = ({ isPlaying, togglePlayback, playAuto, Chapterid }) =>
     >
       <MaterialIcons
         name={isPlaying ? "pause" : "play-arrow"}
-        size={24}
-        color={Colors.blue}
+        size={22}
+        color={AudioColors.background}
       />
     </TouchableRipple>
   );
@@ -41,7 +36,7 @@ export default TogglePlayReader;
 
 const styles = {
   playPauseButton: {
-    backgroundColor: Colors.barbottom,
+    backgroundColor: AudioColors.accent,
     justifyContent: "center",
     alignItems: "center",
   },

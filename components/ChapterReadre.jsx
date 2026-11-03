@@ -1,13 +1,10 @@
-import { View, Text, TouchableOpacity, Image } from "react-native";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import { View, TouchableOpacity, Image } from "react-native";
 import React from "react";
 import Dropmenu from "./Dropmenu";
 import { AntDesign } from "@expo/vector-icons";
 
-<<<<<<< HEAD
 import { getReciterImage } from "../constants/reciterArtwork";
-=======
-import { dataArray } from "../constants/RecitersImages";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 import { useGlobalContext } from "../context/GlobalProvider";
 
 const ChapterReadre = ({
@@ -29,25 +26,20 @@ const ChapterReadre = ({
         activeOpacity={0.7}
         className="gap-x-3 flex-row"
       >
-        <View className=" overflow-hidden border-[#00BCE5] border w-[50px] h-[50px] rounded-full ">
+        <View className=" overflow-hidden border-accent border w-[50px] h-[50px] rounded-full ">
           <Image
             resizeMode="contain"
             className=" w-full h-full overflow-hidden"
             source={{
-<<<<<<< HEAD
               uri: getReciterImage(IdReciter)
                 ? getReciterImage(IdReciter)
-=======
-              uri: dataArray[IdReciter]?.image
-                ? dataArray[IdReciter]?.image
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
                 : "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzCTMhnLo43ZCkuSoHwfvO8sj3nLMJLU9_EA&s",
             }}
           />
         </View>
 
         <View className="  items-start">
-          <Text className="text-white font-bold text-base">
+          <Text className="text-primary font-bold text-base">
             {languages ? arab_name : name}
           </Text>
 

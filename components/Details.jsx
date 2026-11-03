@@ -1,23 +1,20 @@
-<<<<<<< HEAD
-import React, { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Colors } from "../constants/Colors";
-import { fetchChapterID } from "../app/API/QuranApi";
+import { AudioColors, Colors, getThemePalette } from "../constants/Colors";
+import { fetchChapterID, fetchChapterInfo, fetchQuranpediaSurahInfo } from "../app/API/QuranApi";
+import { useGlobalContext } from "../context/GlobalProvider";
 import { useScrollToTop } from "../context/ScrollToTopProvider";
 
 const Details = ({ id, languages }) => {
+  const { checked, themePalette } = useGlobalContext();
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
   const scrollRef = useRef(null);
   const handleScroll = useScrollToTop(scrollRef);
   const [chapter, setChapter] = useState(null);
+  const [chapterInfo, setChapterInfo] = useState(null);
+  const [quranpediaInfo, setQuranpediaInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -25,12 +22,20 @@ const Details = ({ id, languages }) => {
     let active = true;
     setLoading(true);
     setError(false);
+    setChapterInfo(null);
+    setQuranpediaInfo(null);
 
-    fetchChapterID(id)
-      .then((data) => {
+    Promise.all([
+      fetchChapterID(id, checked),
+      fetchChapterInfo(id, checked),
+      languages ? fetchQuranpediaSurahInfo(id) : Promise.resolve(null),
+    ])
+      .then(([data, infoData, quranpediaData]) => {
         if (!active) return;
         if (!data?.chapter) throw new Error("Chapter details are unavailable.");
         setChapter(data.chapter);
+        setChapterInfo(infoData?.chapter_info || null);
+        setQuranpediaInfo(quranpediaData);
       })
       .catch(() => {
         if (active) setError(true);
@@ -42,7 +47,7 @@ const Details = ({ id, languages }) => {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, languages, checked]);
 
   const isArabic = Boolean(languages);
   const revelationPlace = chapter?.revelation_place;
@@ -50,9 +55,47 @@ const Details = ({ id, languages }) => {
   const pageRange = chapter?.pages?.length === 2
     ? `${chapter.pages[0]}–${chapter.pages[1]}`
     : null;
-  const openChapterInfo = () => {
-    Linking.openURL(`https://quran.com/${id}/info`).catch(() => {});
-  };
+  const quranpediaSections = [
+    "introduction",
+    "surah_type",
+    "words_count",
+    "descent",
+    "ayahs_count",
+    "grace",
+    "prophet",
+    "revelation",
+    "topics",
+    "purposes",
+    "asmaoha",
+  ]
+    .map((key) => quranpediaInfo?.[key])
+    .filter((item) => item?.title && item?.value)
+    .map((item) => ({
+      title: item.title,
+      value: String(item.value).replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]*>/g, "").trim(),
+    }))
+    .filter((item) => item.value);
+  const infoLanguageMatches = chapterInfo?.language_name
+    ? ({
+        ar: /^(ar|arabic)$/i,
+        en: /^(en|english)$/i,
+        fr: /^(fr|french)$/i,
+      }[checked] || /^(en|english)$/i).test(chapterInfo.language_name)
+    : true;
+  const localizedChapterInfo = infoLanguageMatches ? chapterInfo : null;
+  const infoParagraphs = (localizedChapterInfo?.text || "")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(p|h[1-6]|li)>/gi, "\n\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
 
   const rows = [
     {
@@ -147,151 +190,49 @@ const Details = ({ id, languages }) => {
             ))}
           </View>
 
-          <Pressable
-            accessibilityRole="link"
-            onPress={openChapterInfo}
-            style={({ pressed }) => [styles.linkCard, pressed && styles.linkPressed]}
-          >
-            <View style={styles.linkIcon}>
-              <MaterialIcons name="open-in-new" size={19} color={Colors.blue} />
+          {!isArabic && (localizedChapterInfo?.short_text || infoParagraphs.length > 0) ? (
+            <View style={styles.contextCard}>
+              <Text style={styles.sectionTitle}>Chapter information</Text>
+              {localizedChapterInfo.short_text ? (
+                <Text style={styles.contextText}>{localizedChapterInfo.short_text}</Text>
+              ) : null}
+              {infoParagraphs.map((paragraph, index) => (
+                <Text key={`${index}-${paragraph.slice(0, 24)}`} style={styles.contextText}>
+                  {paragraph}
+                </Text>
+              ))}
+              {localizedChapterInfo.source ? (
+                <Text style={styles.sourceText}>Source: {localizedChapterInfo.source}</Text>
+              ) : null}
             </View>
-            <View style={styles.linkCopy}>
-              <Text style={styles.linkTitle}>{isArabic ? "اقرأ المزيد" : "Explore this surah"}</Text>
-              <Text style={styles.linkSubtitle}>{isArabic ? "معلومات إضافية على Quran.com" : "More context and reflection on Quran.com"}</Text>
+          ) : null}
+
+          {isArabic && quranpediaSections.length > 0 ? (
+            <View style={styles.contextCard}>
+              <Text style={[styles.sectionTitle, styles.arabicText]}>معلومات إضافية من موسوعة القرآن</Text>
+              {quranpediaSections.map((item, index) => (
+                <View key={`${index}-${item.title}`} style={styles.pediaItem}>
+                  <Text style={[styles.pediaTitle, styles.arabicText]}>{item.title}</Text>
+                  <Text style={[styles.contextText, styles.arabicText]}>{item.value}</Text>
+                </View>
+              ))}
             </View>
-            <MaterialIcons name="chevron-right" size={22} color={Colors.textGray} />
-          </Pressable>
+          ) : null}
+
+          
+
+         
+
+         
         </ScrollView>
       )}
-=======
-import { View, Text, ScrollView, useWindowDimensions, Linking } from "react-native";
-import React, { useEffect, useState } from "react";
-import { Colors } from "../constants/Colors";
-import { fetchChapterID } from "../app/API/QuranApi";
-
-const Details = ({ id, languages }) => {
-  const [text, setText] = useState(null);
-  const { width, height } = useWindowDimensions();
-
-  useEffect(() => {
-    getChapter(id);
-  }, [id]);
-
-  const getChapter = async (chapterId) => {
-    try {
-      const data = await fetchChapterID(chapterId);
-      setText(data.chapter);
-    } catch (error) {
-      console.error("Error fetching chapter:", error);
-    }
-    console.log("Chapter data:", text);
-  };
-
-  const containerPadding = width > 700 ? 32 : 16;
-
-  return (
-    <View style={[styles.container, { paddingHorizontal: containerPadding }]}>
-      <Text style={styles.title}>
-        {languages ? "معلومات عن السورة" : "Chapter info"}
-      </Text>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: height * 0.2 }]}
-      >
-        <View style={{ gap: 5 }}>
-          {languages ? (
-            <>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                الاسم: <Text style={styles.text}>{text?.name_arabic}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                عدد الآيات: <Text style={styles.text}>{text?.verses_count}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                عدد الصفحات:{" "}
-                <Text style={styles.text}>
-                  {text?.pages?.[0]} - {text?.pages?.[1]}
-                </Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                الترتيب الزمني للسورة:{" "}
-                <Text style={styles.text}>{text?.revelation_order}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                مكان الوحي:{" "}
-                <Text style={styles.text}>
-                  {text?.revelation_place === "makkah"
-                    ? "مكة المكرمة"
-                    : "المدينة المنورة"}
-                </Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                قم بزيارة هذا الرابط لمزيد من التفاصيل عن السورة{" "}
-                <Text
-                  style={{
-                    color: Colors.blue,
-                    textDecorationLine: "underline",
-                    textDecorationStyle: "dotted",
-                  }}
-                  onPress={() =>
-                    Linking.openURL(`https://quran.com/surah/${id}/info`)
-                  }
-                >
-                  quran.com
-                </Text>
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                Name: <Text style={styles.text}>{text?.name_simple}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                Number of Ayahs: <Text style={styles.text}>{text?.verses_count}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                Number of pages:{" "}
-                <Text style={styles.text}>
-                  {text?.pages?.[0]} - {text?.pages?.[1]}
-                </Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                The chronological order of surah:{" "}
-                <Text style={styles.text}>{text?.revelation_order}</Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                Revelation place:{" "}
-                <Text style={styles.text}>
-                  {text?.revelation_place === "Meccan" ? "Mecca" : "Medina"}
-                </Text>
-              </Text>
-              <Text style={[styles.title, { fontSize: 16 }]}>
-                Visit this link for more details about the Surah{" "}
-                <Text
-                  style={{
-                    color: Colors.blue,
-                    textDecorationLine: "underline",
-                    textDecorationStyle: "dotted",
-                  }}
-                  onPress={() =>
-                    Linking.openURL(`https://quran.com/surah/${id}/info`)
-                  }
-                >
-                  Quran.com
-                </Text>
-              </Text>
-            </>
-          )}
-        </View>
-      </ScrollView>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     </View>
   );
 };
 
-<<<<<<< HEAD
-const styles = StyleSheet.create({
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
   container: { zIndex: 99, paddingHorizontal: 16, paddingTop: 8 },
   header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
   headerIcon: {
@@ -300,19 +241,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(3,218,197,0.12)",
+    backgroundColor: AudioColors.accentMuted,
   },
   headerText: { gap: 3 },
   eyebrow: { color: Colors.blue, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: Colors.text, fontSize: 20, fontWeight: "800" },
-  scrollView: { maxHeight: 520,paddingBottom: 800 },
-  scrollContent: { gap: 12, paddingBottom: 88 },
+  scrollView: { paddingBottom: 800 },
+  scrollContent: { gap: 12, paddingBottom: 180 },
   nameCard: {
     padding: 18,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(3,218,197,0.22)",
-    backgroundColor: "#102237",
+    borderColor: AudioColors.separator,
+    backgroundColor: palette.surface,
     alignItems: "center",
   },
   nameCardTop: { width: "100%", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -323,11 +264,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     color: Colors.blue,
-    backgroundColor: "rgba(3,218,197,0.12)",
+    backgroundColor: AudioColors.accentMuted,
     fontSize: 12,
     fontWeight: "800",
   },
-  arabicName: { color: "#FFF9E8", fontSize: 32, lineHeight: 48, fontWeight: "700", marginTop: 8 },
+  arabicName: { color: AudioColors.text, fontSize: 32, lineHeight: 48, fontWeight: "700", marginTop: 8 },
   simpleName: { color: Colors.text, fontSize: 19, fontWeight: "800", marginTop: 2 },
   translatedName: { color: Colors.textGray, fontSize: 13, marginTop: 5 },
   statsGrid: {
@@ -335,6 +276,20 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 10,
   },
+  contextCard: {
+    gap: 10,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: AudioColors.separator,
+    borderRadius: 16,
+    backgroundColor: AudioColors.surface,
+  },
+  sectionTitle: { color: Colors.text, fontSize: 15, fontWeight: "800" },
+  contextText: { color: Colors.textGray, fontSize: 13, lineHeight: 21 },
+  arabicText: { textAlign: "right", writingDirection: "rtl", fontSize: 15, lineHeight: 27 },
+  pediaItem: { gap: 5 },
+  pediaTitle: { color: Colors.text, fontSize: 13, fontWeight: "700", textAlign: "right", writingDirection: "rtl" },
+  sourceText: { color: Colors.textGray, fontSize: 11, lineHeight: 17, fontStyle: "italic" },
   infoRow: {
     width: "48%",
     minHeight: 76,
@@ -348,7 +303,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: "rgba(255,255,255,0.035)",
   },
-  rowIcon: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(3,218,197,0.1)" },
+  rowIcon: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(214,179,106,0.12)" },
   rowCopy: { flex: 1, minWidth: 0, gap: 4 },
   rowLabel: { color: Colors.textGray, fontSize: 10, fontWeight: "600" },
   rowValue: { color: Colors.text, fontSize: 14, fontWeight: "700" },
@@ -362,35 +317,13 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.05)",
   },
   linkPressed: { opacity: 0.75 },
-  linkIcon: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(3,218,197,0.1)" },
+  linkIcon: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(214,179,106,0.12)" },
   linkCopy: { flex: 1, gap: 4 },
   linkTitle: { color: Colors.text, fontSize: 14, fontWeight: "700" },
   linkSubtitle: { color: Colors.textGray, fontSize: 11 },
   stateContainer: { minHeight: 120, alignItems: "center", justifyContent: "center", gap: 10 },
   stateText: { color: Colors.textGray, fontSize: 13, textAlign: "center" },
-});
-=======
-const styles = {
-  container: {
-    zIndex: 99,
-  },
-  title: {
-    fontSize: 18,
-    marginBottom: 8,
-    fontWeight: "bold",
-    color: "white",
-  },
-  scrollView: {
-    paddingBottom: 50,
-    marginTop: 20,
-  },
-  scrollContent: {},
-  text: {
-    color: "#D1D1D1",
-    fontSize: 14,
-    fontWeight: "500",
-  },
+  });
 };
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 
 export default Details;

@@ -1,18 +1,17 @@
+import { LocalizedAlert as Alert } from "@/components/LocalizedText";
 import React, { useEffect } from "react";
-<<<<<<< HEAD
-import { Alert } from "react-native";
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import { AppState } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useGlobalContext } from "@/context/GlobalProvider";
-<<<<<<< HEAD
-=======
-import { registerForPushNotificationsAsync } from "../../../constants/BackgroundTask";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import {
+  cancelNotificationsByType,
+  refreshPrayerNotifications,
+  scheduleAdhkarReminders,
+} from "@/constants/notificationReminders";
 
 // ✅ Notification handler setup
 Notifications.setNotificationHandler({
@@ -24,11 +23,7 @@ Notifications.setNotificationHandler({
 });
 
 // ✅ Main prepare function
-<<<<<<< HEAD
 export const prepareLocation = async (setCurrentLocation) => {
-=======
-export const prepareLocation = async (setCurrentLocation, currentLocation) => {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   try {
     // 1️⃣ Try to load stored location first
     const storedLocation = await AsyncStorage.getItem("currentLocation");
@@ -42,23 +37,10 @@ export const prepareLocation = async (setCurrentLocation, currentLocation) => {
     }
 
     // 2️⃣ If no stored location, request permissions
-<<<<<<< HEAD
     const { status: locStatus } =
       await Location.requestForegroundPermissionsAsync();
     if (locStatus !== "granted") {
       Alert.alert("Location permission needed", "Allow location access to show prayer times.");
-=======
-    const { status: notifStatus } = await Notifications.requestPermissionsAsync();
-    if (notifStatus !== "granted") {
-      alert("Permission for notifications not granted!");
-      return;
-    }
-
-    const { status: locStatus } =
-      await Location.requestForegroundPermissionsAsync();
-    if (locStatus !== "granted") {
-      alert("Permission for location not granted!");
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       return;
     }
 
@@ -76,7 +58,6 @@ export const prepareLocation = async (setCurrentLocation, currentLocation) => {
       longitude,
     });
 
-<<<<<<< HEAD
     if (placemarks.length === 0) {
       Alert.alert("Location unavailable", "Could not determine your location. Try again.");
       return;
@@ -98,30 +79,11 @@ export const prepareLocation = async (setCurrentLocation, currentLocation) => {
       console.log("🌍 Location data:", locationData);
 
       // Save to context
-=======
-    if (placemarks.length > 0) {
-      const place = placemarks[0];
-      const locationData = {
-        city: place.city || "Unknown city",
-        state: place.region || "Unknown state",
-        country: place.country || "Unknown country",
-      };
-
-      console.log("🌍 Location data:", locationData);
-
-      // Save to context
-      setCurrentLocation(locationData);
-
-      // Save to AsyncStorage
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       await AsyncStorage.setItem(
         "currentLocation",
         JSON.stringify(locationData)
       );
-<<<<<<< HEAD
       setCurrentLocation(locationData);
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 
       console.log("✅ Location saved to AsyncStorage");
     }
@@ -130,33 +92,16 @@ export const prepareLocation = async (setCurrentLocation, currentLocation) => {
   }
 };
 
-<<<<<<< HEAD
 export const prepare = async (setCurrentLocation) => {
-=======
-export const prepare = async (setCurrentLocation, currentLocation) => {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   try {
     // 1️⃣ Try to load stored location first
     
 
     // 2️⃣ If no stored location, request permissions
-<<<<<<< HEAD
     const { status: locStatus } =
       await Location.requestForegroundPermissionsAsync();
     if (locStatus !== "granted") {
       Alert.alert("Location permission needed", "Allow location access to show prayer times.");
-=======
-    const { status: notifStatus } = await Notifications.requestPermissionsAsync();
-    if (notifStatus !== "granted") {
-      alert("Permission for notifications not granted!");
-      return;
-    }
-
-    const { status: locStatus } =
-      await Location.requestForegroundPermissionsAsync();
-    if (locStatus !== "granted") {
-      alert("Permission for location not granted!");
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       return;
     }
 
@@ -174,7 +119,6 @@ export const prepare = async (setCurrentLocation, currentLocation) => {
       longitude,
     });
 
-<<<<<<< HEAD
     if (placemarks.length === 0) {
       Alert.alert("Location unavailable", "Could not determine your location. Try again.");
       return;
@@ -196,30 +140,11 @@ export const prepare = async (setCurrentLocation, currentLocation) => {
       console.log("🌍 Location data:", locationData);
 
       // Save to context
-=======
-    if (placemarks.length > 0) {
-      const place = placemarks[0];
-      const locationData = {
-        city: place.city || "Unknown city",
-        state: place.region || "Unknown state",
-        country: place.country || "Unknown country",
-      };
-
-      console.log("🌍 Location data:", locationData);
-
-      // Save to context
-      setCurrentLocation(locationData);
-
-      // Save to AsyncStorage
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       await AsyncStorage.setItem(
         "currentLocation",
         JSON.stringify(locationData)
       );
-<<<<<<< HEAD
       setCurrentLocation(locationData);
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 
       console.log("✅ Location saved to AsyncStorage");
     }
@@ -229,22 +154,127 @@ export const prepare = async (setCurrentLocation, currentLocation) => {
 };
 
 // ✅ Main layout component
-<<<<<<< HEAD
+export const prepareQiblaLocation = async (setCurrentLocation) => {
+  let savedLocation = null;
+  try {
+    const storedLocation = await AsyncStorage.getItem("currentLocation");
+    if (storedLocation) {
+      try {
+        savedLocation = JSON.parse(storedLocation);
+        if (savedLocation && typeof savedLocation === "object") {
+          setCurrentLocation(savedLocation);
+        }
+      } catch {
+        savedLocation = null;
+      }
+    }
+
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (permission.status !== "granted") return;
+
+    const saveCoordinates = async (location) => {
+      const data = {
+        ...(savedLocation || {}),
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        accuracy: location.coords.accuracy,
+        timestamp: location.timestamp,
+      };
+      savedLocation = data;
+      setCurrentLocation(data);
+      void AsyncStorage.setItem("currentLocation", JSON.stringify(data)).catch((error) => {
+        console.warn("Could not save the current location:", error);
+      });
+
+      try {
+        const [place] = await Location.reverseGeocodeAsync({
+          latitude: data.latitude,
+          longitude: data.longitude,
+        });
+        if (!place) return;
+        const enriched = {
+          ...data,
+          city: place.city || place.district || place.subregion || place.region || data.city,
+          state: place.region || place.subregion || data.state,
+          country: place.country || data.country,
+        };
+        savedLocation = enriched;
+        setCurrentLocation(enriched);
+        await AsyncStorage.setItem("currentLocation", JSON.stringify(enriched));
+      } catch (error) {
+        console.warn("Could not resolve the current city:", error);
+      }
+    };
+
+    const lastKnown = await Location.getLastKnownPositionAsync({
+      maxAge: 10 * 60 * 1000,
+      requiredAccuracy: 10_000,
+    });
+    if (lastKnown) await saveCoordinates(lastKnown);
+
+    const freshLocation = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+      mayShowUserSettingsDialog: false,
+    });
+    await saveCoordinates(freshLocation);
+  } catch (error) {
+    console.warn("Could not prepare Qibla location from Home:", error);
+  }
+};
+
 const HomeLayout = () => {
-  const { setCurrentLocation } = useGlobalContext();
+  const { setCurrentLocation, currentLocation, languages, checked } = useGlobalContext();
 
   useEffect(() => {
-    void prepareLocation(setCurrentLocation);
+    void prepareQiblaLocation(setCurrentLocation);
   }, [setCurrentLocation]);
-=======
-const _layout = () => {
-  const { setCurrentLocation, currentLocation } = useGlobalContext();
 
   useEffect(() => {
-    prepareLocation(setCurrentLocation, currentLocation);
-    registerForPushNotificationsAsync();
-  }, []);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+    let active = true;
+    const refreshAlerts = async () => {
+      const savedLocation = await AsyncStorage.getItem("currentLocation").catch((error) => {
+        console.warn("Could not read the saved location for prayer notifications:", error);
+        return null;
+      });
+      let location = currentLocation;
+      if (!location && savedLocation) {
+        try {
+          location = JSON.parse(savedLocation);
+        } catch (error) {
+          console.warn("Could not parse the saved location for prayer notifications:", error);
+        }
+      }
+      if (active && location) {
+        try {
+          await refreshPrayerNotifications(location, checked);
+        } catch (error) {
+          console.warn("Could not refresh prayer notifications:", error);
+        }
+      }
+
+      try {
+        if (active) {
+          const adhkarEnabled = await AsyncStorage.getItem("adhkarRemindersEnabled");
+          if (adhkarEnabled === "true") {
+            await scheduleAdhkarReminders(checked);
+          } else {
+            await cancelNotificationsByType("adhkar-reminder");
+          }
+        }
+      } catch (error) {
+        console.warn("Could not refresh adhkar reminders:", error);
+      }
+    };
+
+    void refreshAlerts();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshAlerts();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [currentLocation, languages, checked]);
 
   return (
     <>
@@ -261,19 +291,19 @@ const _layout = () => {
           name="Readers"
           options={{ animation: "fade", headerShown: false }}
         />
+        <Stack.Screen
+          name="SmartHifz"
+          options={{ animation: "slide_from_right", headerShown: false }}
+        />
+        <Stack.Screen
+          name="smart-hifz-progress"
+          options={{ animation: "slide_from_right", headerShown: false }}
+        />
       </Stack>
 
-<<<<<<< HEAD
-      <StatusBar backgroundColor="#071426" style="light" />
-=======
-      <StatusBar backgroundColor="#161622" style="light" />
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+      <StatusBar style="light" />
     </>
   );
 };
 
-<<<<<<< HEAD
 export default HomeLayout;
-=======
-export default _layout;
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3

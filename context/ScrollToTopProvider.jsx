@@ -62,18 +62,22 @@ export function ScrollToTopProvider({ children }) {
   );
 }
 
-export function useScrollToTop(scrollRef) {
+export function useScrollToTop(scrollRef, enabled = false) {
   const context = useContext(ScrollToTopContext);
   const { registerScrollRef, unregisterScrollRef, updateScrollOffset } = context;
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return undefined;
+
       registerScrollRef(scrollRef);
       return () => unregisterScrollRef(scrollRef);
-    }, [registerScrollRef, unregisterScrollRef, scrollRef])
+    }, [enabled, registerScrollRef, unregisterScrollRef, scrollRef])
   );
 
   return useCallback((event) => {
-    updateScrollOffset(scrollRef, event.nativeEvent.contentOffset.y);
-  }, [scrollRef, updateScrollOffset]);
+    if (enabled) {
+      updateScrollOffset(scrollRef, event.nativeEvent.contentOffset.y);
+    }
+  }, [enabled, scrollRef, updateScrollOffset]);
 }

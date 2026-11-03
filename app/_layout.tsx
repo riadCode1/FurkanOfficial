@@ -1,36 +1,27 @@
-import React, { useCallback, useEffect } from "react";
-<<<<<<< HEAD
+import React, { useCallback, useEffect, useState } from "react";
 import "../global.css";
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-import { router, SplashScreen, Stack } from "expo-router";
+import { router, SplashScreen, Stack, usePathname } from "expo-router";
 import { Provider as PaperProvider } from "react-native-paper";
 import "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ModalPortal } from "react-native-modals";
-import GlobalProvider from "../context/GlobalProvider";
-<<<<<<< HEAD
-=======
-import { Slot } from "expo-router";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import GlobalProvider, { useGlobalContext } from "../context/GlobalProvider";
 
 import TrackPlayer from "react-native-track-player";
 import { useSetupTrackPlayer } from "@/hooks/useSetupTrackPlayer";
 import { playbackService } from "../constants/playbackService";
-import { Linking, Platform, StatusBar } from "react-native";
+import { Linking, Platform, View } from "react-native";
+import * as Notifications from "expo-notifications";
 import * as NavigationBar from 'expo-navigation-bar';
 
 
 import SpInAppUpdates, {
-  NeedsUpdateResponse,
   IAUUpdateKind,
-  StartUpdateOptions,
 } from 'sp-react-native-in-app-updates';
-import { Colors } from "@/constants/Colors";
-<<<<<<< HEAD
+import { Colors, getThemePalette } from "@/constants/Colors";
+import { vars } from "nativewind";
 import { ScrollToTopProvider } from "../context/ScrollToTopProvider";
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import ReleaseNotesModal from "../components/ReleaseNotesModal";
 
 
 
@@ -38,49 +29,69 @@ SplashScreen.preventAutoHideAsync();
 
 TrackPlayer.registerPlaybackService(() => playbackService);
 
-export default function RootLayout() {
-
- 
-
- 
-//new update
- useEffect(() => {
-    const inAppUpdates = new SpInAppUpdates(false); // false = not debug
-
-   inAppUpdates.checkNeedsUpdate().then((result) => {
-  if (result.shouldUpdate) {
-    let updateOptions: StartUpdateOptions = {};
-    if (Platform.OS === 'android') {
-      // android only, on iOS the user will be promped to go to your app store page
-      updateOptions = {
-        updateType: IAUUpdateKind.IMMEDIATE,
-      };
-    }
-    inAppUpdates.startUpdate(updateOptions); // https://github.com/SudoPlz/sp-react-native-in-app-updates/blob/master/src/types.ts#L78
-  }
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
 });
-console.log(inAppUpdates.startUpdate)
+
+export default function RootLayout() {
+  const [storeUpdateVersion, setStoreUpdateVersion] = useState<string | null>(null);
+  const pathname = usePathname();
+  const canShowStoreUpdate =
+    pathname !== "/" &&
+    !pathname.toLowerCase().endsWith("/onboarding");
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    let active = true;
+
+    const checkForStoreUpdate = async () => {
+      try {
+        const result = await new SpInAppUpdates(false).checkNeedsUpdate();
+        if (active && result.shouldUpdate) {
+          setStoreUpdateVersion(result.storeVersion);
+        }
+      } catch (error) {
+        const message = String(error);
+        if (
+          message.includes("Install Error(-10)") ||
+          message.includes("ERROR_APP_NOT_OWNED") ||
+          message.includes("Install Error(-6)") ||
+          message.includes("ERROR_INSTALL_NOT_ALLOWED")
+        ) {
+          return;
+        }
+        console.error("Could not check for a Google Play update:", error);
+      }
+    };
+
+    void checkForStoreUpdate();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const startStoreUpdate = useCallback(async () => {
+    await new SpInAppUpdates(false).startUpdate({
+      updateType: IAUUpdateKind.IMMEDIATE,
+    });
+  }, []);
+
+  const dismissStoreUpdate = useCallback(() => {
+    setStoreUpdateVersion(null);
   }, []);
 
 
 // native tab bar 
 
  useEffect(() => {
-<<<<<<< HEAD
-      NavigationBar.setBackgroundColorAsync(Colors.background);
-=======
-      NavigationBar.setBackgroundColorAsync(Colors.barbottom);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-      NavigationBar.setButtonStyleAsync('dark'); // or 'light'
-  
-      return () => {
-        // Optional: reset on unfocus
-<<<<<<< HEAD
-        NavigationBar.setBackgroundColorAsync(Colors.background);
-=======
-        NavigationBar.setBackgroundColorAsync(Colors.barbottom);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-      };
+      if (Platform.OS !== "android") return;
+
+      NavigationBar.setButtonStyleAsync("light");
    }, [])
 
 
@@ -92,17 +103,10 @@ console.log(inAppUpdates.startUpdate)
     onLoad: handleTrackPlayerLoaded,
   });
   useEffect(() => {
-<<<<<<< HEAD
     const handleDeepLink = (url: string) => {
       if (url === "trackplayer://notification.click") {
         // Navigate to your player screen
         router.navigate("/(tabs)/(Home)/Index"); // Replace with your navigation logic
-=======
-    const handleDeepLink = (url) => {
-      if (url === "trackplayer://notification.click") {
-        // Navigate to your player screen
-        router.navigate("Index"); // Replace with your navigation logic
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       }
     };
 
@@ -129,33 +133,25 @@ console.log(inAppUpdates.startUpdate)
 
   return (
     <GlobalProvider>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemedApplicationFrame>
       
 
        
           <PaperProvider>
-<<<<<<< HEAD
+           
             <ScrollToTopProvider>
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
             <Stack>
 
 
               
-<<<<<<< HEAD
-=======
-              <Slot />
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
               <Stack.Screen
                 name="index"
                 options={{
-                  statusBarBackgroundColor: "transparent",
                   animation: "fade",
                   headerShown: false,
                 }}
               />
               <Stack.Screen
-<<<<<<< HEAD
                 name="onboarding"
                 options={{
                   animation: "fade",
@@ -163,11 +159,8 @@ console.log(inAppUpdates.startUpdate)
                 }}
               />
               <Stack.Screen
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
                 name="(auth)"
                 options={{
-                  statusBarBackgroundColor: "transparent",
                   animation: "slide_from_bottom",
                   headerShown: false,
                 }}
@@ -175,21 +168,61 @@ console.log(inAppUpdates.startUpdate)
               <Stack.Screen
                 name="(tabs)"
                 options={{
-                  statusBarBackgroundColor: "transparent",
                   animation: "fade",
                   headerShown: false,
+                  navigationBarColor:Colors.background,
+                  
                 }}
               />
             </Stack>
             <ModalPortal />
-<<<<<<< HEAD
+            <ReleaseNotesModal
+              storeVersion={canShowStoreUpdate ? storeUpdateVersion : null}
+              onUpdate={startStoreUpdate}
+              onDismiss={dismissStoreUpdate}
+            />
             </ScrollToTopProvider>
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           </PaperProvider>
-       
-          
-      </GestureHandlerRootView>
+      
+        
+      </ThemedApplicationFrame>
     </GlobalProvider>
+  );
+}
+
+function ThemedApplicationFrame({ children }: { children: React.ReactNode }) {
+  const { themePalette } = useGlobalContext();
+  const palette = getThemePalette(themePalette);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    Promise.all([
+      NavigationBar.setBackgroundColorAsync(palette.audioColors.background),
+      NavigationBar.setButtonStyleAsync("light"),
+    ]).catch((error) => {
+      console.warn("Could not update the Android navigation bar theme:", error);
+    });
+  }, [palette]);
+
+  return (
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: palette.audioColors.background }}
+    >
+      <View
+        className="flex-1 bg-background"
+        style={vars({
+          "--app-background": palette.audioColors.background,
+          "--app-surface": palette.audioColors.surface,
+          "--app-elevated": palette.audioColors.elevated,
+          "--app-accent": palette.audioColors.accent,
+          "--app-primary-text": palette.audioColors.text,
+          "--app-secondary-text": palette.audioColors.secondaryText,
+          "--app-muted-text": palette.audioColors.mutedText,
+          "--app-border": palette.audioColors.separator,
+        })}
+      >
+        {children}
+      </View>
+    </GestureHandlerRootView>
   );
 }

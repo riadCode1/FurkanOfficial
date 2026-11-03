@@ -14,6 +14,7 @@ const SearchEndpoint = `${URL}/search`
 
 
 export const AudioReciterEndpoint = id => id ? `${URL}/chapter_recitations/${id}` : null;
+export const ChapterRecitersEndpoint = `${URL}/resources/chapter_reciters`;
 export const ChapterIDEndpoint = id => id ? `${URL}/chapters/${id}` : null;
 export const ChapterInfoEndpoint = id => id ? `${URL}/chapters/${id}/info` : null;
 export const ChapterReciterEndpoint = (id1, id2) =>  id1 && id2 ? `${URL}/chapter_recitations/${id1}/${id2}` : null;
@@ -27,9 +28,7 @@ const apicalls = async (endpoint, params) => {
   const options = {
       method: 'GET',
       url: endpoint,
-      params:  {
-        language :"ar"
-      }
+      params: { language: "ar", ...params }
 
   }
 
@@ -50,8 +49,16 @@ export const fetchSuwar = () => {
 }
 
 
-export const fetchChater = () => {
-  return apicalls(chaptersEndpoint)
+export const fetchChater = (language = "ar") => {
+  return apicalls(chaptersEndpoint, { language })
+}
+
+export const fetchVersesByChapter = (chapterId, params = {}) => {
+  if (!chapterId) return Promise.resolve({});
+  return apicalls(`${URL}/verses/by_chapter/${chapterId}`, {
+    fields: "text_uthmani",
+    ...params,
+  });
 }
 
 export const fetchSearch = params => {
@@ -62,13 +69,28 @@ export const fetchAudio = (id) => {
   return apicalls(AudioReciterEndpoint(id))
 }
 
-export const fetchChapterID = (id) => {
-  return apicalls(ChapterIDEndpoint(id))
+export const fetchChapterReciters = () => {
+  return apicalls(ChapterRecitersEndpoint)
+}
+
+export const fetchChapterID = (id, language = "en") => {
+  return apicalls(ChapterIDEndpoint(id), { language })
 }
 
 
-export const fetchChapterInfo = (id) => {
-  return apicalls(ChapterInfoEndpoint(id))
+export const fetchChapterInfo = (id, language = "ar") => {
+  return apicalls(ChapterInfoEndpoint(id), { language })
+}
+
+export const fetchQuranpediaSurahInfo = async (id) => {
+  if (!id) return null;
+  try {
+    const response = await axios.get(`https://api.quranpedia.net/v1/surah/information/${id}`);
+    return response.data;
+  } catch (error) {
+    console.log("Could not load Quranpedia Surah information", error);
+    return null;
+  }
 }
 
 export const fetchChapterReciter = (id1,id2) => {
@@ -79,7 +101,6 @@ export const fetchChapterReciter = (id1,id2) => {
 export const fetchAdanTime = (id1,id2,id3) => {
   return apicalls(AdanTimes(id1,id2,id3))
 }
-
 
 
 

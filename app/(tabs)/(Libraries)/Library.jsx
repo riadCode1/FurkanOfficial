@@ -1,15 +1,6 @@
-<<<<<<< HEAD
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import {LocalizedText as Text, LocalizedTextInput as TextInput, LocalizedAlert as Alert} from "@/components/LocalizedText";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -17,7 +8,7 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useIsFocused } from "@react-navigation/native";
 import PlayList from "../../../components/PlayList";
-import { Colors } from "../../../constants/Colors";
+import { AudioColors, getThemePalette } from "../../../constants/Colors";
 import { images } from "../../../constants/images";
 import { useGlobalContext } from "../../../context/GlobalProvider";
 import { useScrollToTop } from "../../../context/ScrollToTopProvider";
@@ -27,6 +18,15 @@ import {
 } from "../../../constants/offlineDownloads";
 import { getReciterImage } from "../../../constants/reciterArtwork";
 import { isTrackSelected } from "../../../constants/trackSelection";
+import { translateUiText } from "../../../constants/translations";
+
+const Colors = {
+  get background() { return AudioColors.background; },
+  get barbottom() { return AudioColors.elevated; },
+  get blue() { return AudioColors.accent; },
+  get text() { return AudioColors.text; },
+  get textGray() { return AudioColors.secondaryText; },
+};
 
 const Library = () => {
   const scrollRef = useRef(null);
@@ -36,7 +36,12 @@ const Library = () => {
   const [playlistName, setPlaylistName] = useState("");
   const [offlineRecitations, setOfflineRecitations] = useState([]);
   const isFocused = useIsFocused();
-  const { languages, userPlaylists, createUserPlaylist, removeUserPlaylist, playTrack, color, color2 } = useGlobalContext();
+  const { languages, checked, themePalette, userPlaylists, createUserPlaylist, removeUserPlaylist, playTrack, color, color2 } = useGlobalContext();
+  const audioPalette = getThemePalette(themePalette).audioColors;
+  const featureCardColors = themePalette === "plum"
+    ? [audioPalette.surface, audioPalette.elevated, audioPalette.surface]
+    : ["#19271F", "#1C1C1C", "#132019"];
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
 
   useEffect(() => {
     if (!isFocused) return;
@@ -102,7 +107,7 @@ const Library = () => {
       <View style={styles.header}>
         <View>
           <Text style={styles.eyebrow}>{languages ? "مجموعتك" : "YOUR COLLECTION"}</Text>
-          <Text style={styles.title}>{languages ? String.fromCharCode(0x0627, 0x0644, 0x0645, 0x0643, 0x062A, 0x0628, 0x0629) : "Your Library"}</Text>
+          <Text style={styles.title}>{languages ? "المكتبة" : "Your Library"}</Text>
         </View>
         <TouchableOpacity
           accessibilityRole="button"
@@ -115,7 +120,7 @@ const Library = () => {
       </View>
 
       <LinearGradient
-        colors={["#12345B", "#0B1D3B", "#09172D"]}
+        colors={featureCardColors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.featureCard}
@@ -160,7 +165,7 @@ const Library = () => {
             >
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${playlist.name}`}
+                accessibilityLabel={translateUiText(checked, `Open ${playlist.name}`)}
                 onPress={() =>
                   router.push({
                     pathname: "/(tabs)/(Libraries)/[playlistId]",
@@ -172,7 +177,7 @@ const Library = () => {
                 <Image source={images.quranCover} contentFit="cover" style={styles.cover} />
                 <LinearGradient
                   pointerEvents="none"
-                  colors={["transparent", "rgba(4, 13, 29, 0.82)"]}
+                  colors={["transparent", "rgba(18, 18, 18, 0.86)"]}
                   style={styles.coverShade}
                 />
                 <View style={styles.coverIcon}>
@@ -184,7 +189,10 @@ const Library = () => {
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={languages ? `حذف ${playlist.name}` : `Delete ${playlist.name}`}
+                accessibilityLabel={translateUiText(
+                  checked,
+                  languages ? `حذف ${playlist.name}` : `Delete ${playlist.name}`,
+                )}
                 onPress={() => setPlaylistToDelete(playlist)}
                 style={styles.deletePlaylistButton}
               >
@@ -212,7 +220,7 @@ const Library = () => {
 
       <View style={styles.savedHeading}>
         <View>
-          <Text style={styles.sectionTitle}>{languages ? "التنزيلات" : "Downloads"}</Text>
+        <Text style={styles.sectionTitle}>{languages ? "التنزيلات" : "Downloads"}</Text>
           <Text style={styles.sectionSubtitle}>{languages ? "استمع دون اتصال بالإنترنت" : "Listen without an internet connection"}</Text>
         </View>
         <View style={styles.countPill}>
@@ -300,7 +308,7 @@ const Library = () => {
               value={playlistName}
               onChangeText={setPlaylistName}
               placeholder={languages ? "اسم قائمة التشغيل" : "Playlist name"}
-              placeholderTextColor="#8190aa"
+              placeholderTextColor={AudioColors.mutedText}
               maxLength={40}
               returnKeyType="done"
               onSubmitEditing={handleCreatePlaylist}
@@ -345,38 +353,14 @@ const Library = () => {
         </View>
       </Modal>
       </ScrollView>
-=======
-import { View, Text, StyleSheet } from "react-native";
-import React, { useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
-import PlayList from "../../../components/PlayList";
-import { Colors } from "../../../constants/Colors";
-import { useGlobalContext } from "../../../context/GlobalProvider";
-
-const Library = ({}) => {
-  const { languages } = useGlobalContext();
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={{ color: Colors.text, fontSize: 20, fontWeight: "bold" }}>
-          {languages ? "المكتبة" : "Library"}
-        </Text>
-      </View>
-
-      <View style={styles.buttonsContainer}>
-        <PlayList />
-      </View>
-
-      {/* Modal */}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-<<<<<<< HEAD
-  container: { flex: 1, backgroundColor: Colors.background, paddingTop: 8 },
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.background, paddingTop: 8 },
   pageContent: { flex: 1 },
   pageContentContent: { paddingBottom: 180 },
   header: {
@@ -396,7 +380,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(3, 218, 197, 0.35)",
+    borderColor: "rgba(214, 179, 106, 0.36)",
     backgroundColor: Colors.blue,
   },
   featureCard: {
@@ -408,7 +392,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(72, 131, 196, 0.32)",
+    borderColor: AudioColors.separator,
     overflow: "hidden",
   },
   featureIcon: {
@@ -417,11 +401,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 15,
-    backgroundColor: "rgba(3, 218, 197, 0.12)",
+    backgroundColor: AudioColors.accentMuted,
   },
   featureCopy: { flex: 1, minWidth: 0, paddingHorizontal: 12 },
   featureTitle: { color: Colors.text, fontSize: 14, fontWeight: "700" },
-  featureSubtitle: { color: "#9DB0CA", fontSize: 11, lineHeight: 16, marginTop: 4 },
+  featureSubtitle: { color: AudioColors.secondaryText, fontSize: 11, lineHeight: 16, marginTop: 4 },
   featureAction: {
     width: 36,
     height: 36,
@@ -447,7 +431,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 13,
-    backgroundColor: "rgba(3, 218, 197, 0.12)",
+    backgroundColor: AudioColors.accentMuted,
   },
   countText: { color: Colors.blue, fontSize: 12, fontWeight: "700" },
   playlistList: { paddingHorizontal: 20, gap: 12, paddingBottom: 3 },
@@ -457,8 +441,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(80, 129, 184, 0.26)",
-    backgroundColor: "#0B1C36",
+    borderColor: AudioColors.separator,
+    backgroundColor: AudioColors.surface,
   },
   deletePlaylistButton: {
     position: "absolute",
@@ -469,7 +453,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 17,
-    backgroundColor: "rgba(7, 20, 38, 0.9)",
+    backgroundColor: "rgba(24, 24, 24, 0.94)",
   },
   coverWrap: { height: 104, position: "relative" },
   cover: { width: "100%", height: "100%" },
@@ -483,7 +467,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 16,
-    backgroundColor: "rgba(7, 20, 38, 0.92)",
+    backgroundColor: "rgba(24, 24, 24, 0.94)",
   },
   playlistName: { marginHorizontal: 10, marginTop: 10, color: Colors.text, fontSize: 13, fontWeight: "700" },
   playlistCount: { marginHorizontal: 10, marginTop: 4, color: Colors.textGray, fontSize: 10 },
@@ -496,8 +480,8 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(80, 129, 184, 0.28)",
-    backgroundColor: "#0B1C36",
+    borderColor: AudioColors.separator,
+    backgroundColor: AudioColors.surface,
   },
   emptyIcon: {
     width: 42,
@@ -505,7 +489,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 14,
-    backgroundColor: "rgba(3, 218, 197, 0.12)",
+    backgroundColor: AudioColors.accentMuted,
   },
   emptyTextWrap: { flex: 1 },
   emptyTitle: { color: Colors.text, fontSize: 14, fontWeight: "600" },
@@ -526,10 +510,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 11,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(169, 177, 188, 0.14)",
+    borderBottomColor: AudioColors.separator,
   },
   downloadItemSelected: { backgroundColor: Colors.barbottom, borderLeftWidth: 3, borderLeftColor: Colors.blue },
-  downloadArtwork: { width: 44, height: 44, borderRadius: 12, backgroundColor: "#102541" },
+  downloadArtwork: { width: 44, height: 44, borderRadius: 4, backgroundColor: AudioColors.artworkPlaceholder },
   downloadInfo: { flex: 1 },
   downloadChapter: { color: Colors.text, fontSize: 14, fontWeight: "600" },
   downloadReciter: { color: Colors.textGray, fontSize: 12, marginTop: 4 },
@@ -545,18 +529,18 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(3, 218, 197, 0.28)",
+    borderColor: AudioColors.separator,
     backgroundColor: Colors.background,
   },
-  confirmCard: { padding: 22, alignItems: "center", borderRadius: 22, borderWidth: 1, borderColor: "rgba(80, 129, 184, 0.35)", backgroundColor: "#0B1C36" },
+  confirmCard: { padding: 22, alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: AudioColors.separator, backgroundColor: AudioColors.surface },
   confirmIcon: { width: 52, height: 52, alignItems: "center", justifyContent: "center", borderRadius: 18, backgroundColor: "rgba(255, 116, 116, 0.12)" },
   confirmTitle: { color: Colors.text, fontSize: 19, fontWeight: "700", marginTop: 14 },
   confirmMessage: { color: Colors.textGray, fontSize: 13, lineHeight: 19, textAlign: "center", marginTop: 7 },
   confirmActions: { width: "100%", flexDirection: "row", gap: 10, marginTop: 22 },
-  cancelDeleteButton: { flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: "rgba(169, 177, 188, 0.22)", backgroundColor: "#102541" },
+  cancelDeleteButton: { flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: AudioColors.separator, backgroundColor: AudioColors.elevated },
   cancelDeleteText: { color: Colors.text, fontSize: 14, fontWeight: "600" },
   confirmDeleteButton: { flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: "#C94F5A" },
-  confirmDeleteText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  confirmDeleteText: { color: "#F4F1E8", fontSize: 14, fontWeight: "700" },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   modalTitle: { color: Colors.text, fontSize: 20, fontWeight: "700" },
   closeButton: { padding: 4 },
@@ -579,148 +563,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.blue,
   },
   saveButtonText: { color: Colors.background, fontSize: 14, fontWeight: "700" },
-=======
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    alignItems: "center",
-
-    padding: 16,
-    marginBottom: 40,
-  },
-  goBackButton: {
-    width: 40,
-    height: 40,
-    backgroundColor: Colors.tint,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 20,
-    zIndex: 10,
-  },
-  headerActions: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  scrollContainer: {
-    height: 94,
-  },
-  scrollView: {
-    marginTop: 32,
-    alignSelf: "center",
-    height: 40,
-  },
-
-  button: {
-    width: 102,
-    height: 38,
-    backgroundColor: "#373597",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 30,
-    marginLeft: 16,
-  },
-  backButton: {
-    borderRadius: 50,
-    justifyContent: "center",
-    alignItems: "center",
-
-    width: 48,
-    elevation: 50,
-    height: 48,
-    zIndex: 99,
-    backgroundColor: "#454B8C",
-  },
-  buttonText: {
-    color: "white",
-    fontWeight: "bold",
-    fontSize: 12,
-  },
-  buttonsContainer: {},
-  buttonGroup: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginBottom: 32,
-  },
-  tabButton: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  tabButtonText: {
-    marginBottom: 8,
-  },
-  tabUnderline: {
-    width: 112,
-    height: 1,
-    borderRadius: 4,
-  },
-  modalOverlay: {
-    flex: 1,
-    width: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.5)", // Semi-transparent background
-  },
-  modalContainer: {
-    width: "90%",
-    height: 250,
-    padding: 20,
-    backgroundColor: "#343C66",
-    borderRadius: 10,
-
-    elevation: 10, // Shadow for Android
-    shadowColor: "#000", // Shadow for iOS
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-  modalText: {
-    fontSize: 20,
-    color: "#fff",
-    fontWeight: 700,
-    marginBottom: 32,
-  },
-
-  searchBarContainer: {
-    borderRadius: 8,
-    paddingHorizontal: 16,
-
-    backgroundColor: "#454B8C",
-    height: 48,
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  textInput: {
-    width: 290,
-    color: "white",
-  },
-  filters: {
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 24,
-  },
-
-  customRadius: {
-    width: "45%",
-    height: 48,
-    borderRadius: 10,
-    borderColor: Colors.tintLight,
-    backgroundColor: Colors.tintLight,
-  },
-  customRadius2: {
-    width: "49%",
-    borderRadius: 10,
-    borderColor: Colors.blue,
-    backgroundColor: Colors.blue,
-  },
-  filterText: {
-    color: Colors.textGray,
-    fontSize: 16,
-  },
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-});
+  });
+};
 
 export default Library;

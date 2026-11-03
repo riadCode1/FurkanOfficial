@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-<<<<<<< HEAD
-import React, { useRef } from "react";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import { ScrollView, StyleSheet, View } from "react-native";
+import React, { useMemo, useRef } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AudioColors, getThemePalette } from "../../../constants/Colors";
 import { useGlobalContext } from "../../../context/GlobalProvider";
 import Goback from "../../../components/Goback";
 import { useScrollToTop } from "../../../context/ScrollToTopProvider";
@@ -9,7 +10,8 @@ import { useScrollToTop } from "../../../context/ScrollToTopProvider";
 const Terms = () => {
   const scrollRef = useRef(null);
   const handleScroll = useScrollToTop(scrollRef);
-  const { languages } = useGlobalContext();
+  const { languages, themePalette } = useGlobalContext();
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.header}>
@@ -18,17 +20,6 @@ const Terms = () => {
       </View>
       {languages ? (
         <ScrollView ref={scrollRef} onScroll={handleScroll} scrollEventThrottle={16} contentContainerStyle={styles.content} style={styles.container}>
-=======
-import React from "react";
-import { useGlobalContext } from "../../../context/GlobalProvider";
-
-const Terms = () => {
-  const { languages } = useGlobalContext();
-  return (
-    <>
-      {languages ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: 200 }} style={styles.container}>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           <Text style={styles.title}>شروط الخدمة</Text>
           <Text style={styles.text}>
             <Text style={styles.bold}>تاريخ آخر تحديث:</Text> [23-03-2025]
@@ -55,7 +46,7 @@ const Terms = () => {
             {"\n\n"}
             <Text style={styles.bold}>4. الحد من المسؤولية</Text>
             {"\n"}
-            - يتم توفير التطبيق "كما هو" دون أي ضمانات من أي نوع. نحن لسنا مسؤولين عن أي أضرار تنشأ عن استخدامك للتطبيق.
+            - يتم توفير التطبيق &quot;كما هو&quot; دون أي ضمانات من أي نوع. نحن لسنا مسؤولين عن أي أضرار تنشأ عن استخدامك للتطبيق.
             {"\n"}
             - نحن لسنا مسؤولين عن أي مشاكل تتعلق بخدمات الطرف الثالث (مثل PayPal أو واجهة برمجة تطبيقات القرآن).
             {"\n\n"}
@@ -77,11 +68,7 @@ const Terms = () => {
           </Text>
         </ScrollView>
       ) : (
-<<<<<<< HEAD
         <ScrollView ref={scrollRef} onScroll={handleScroll} scrollEventThrottle={16} contentContainerStyle={styles.content} style={styles.container}>
-=======
-        <ScrollView contentContainerStyle={{ paddingBottom: 200 }} style={styles.container}>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           <Text style={styles.title}>Terms of Service</Text>
           <Text style={styles.text}>
             <Text style={styles.bold}>Last Updated:</Text> [23-03-2025]
@@ -108,7 +95,7 @@ const Terms = () => {
             {"\n\n"}
             <Text style={styles.bold}>4. Limitation of Liability</Text>
             {"\n"}
-            - The App is provided "as is" without warranties of any kind. We are not liable for any damages arising from your use of the App.
+            - The App is provided &quot;as is&quot; without warranties of any kind. We are not liable for any damages arising from your use of the App.
             {"\n"}
             - We are not responsible for any issues related to third-party services (e.g., PayPal or the Quran API).
             {"\n\n"}
@@ -118,7 +105,7 @@ const Terms = () => {
             {"\n\n"}
             <Text style={styles.bold}>6. Governing Law</Text>
             {"\n"}
-            These terms are governed by the laws of the People's Democratic Republic of Algeria. Any disputes arising from your use of the app will be resolved in the courts of Algiers, Algeria.
+            These terms are governed by the laws of the People&apos;s Democratic Republic of Algeria. Any disputes arising from your use of the app will be resolved in the courts of Algiers, Algeria.
             {"\n\n"}
             <Text style={styles.bold}>7. Changes to These Terms</Text>
             {"\n"}
@@ -130,24 +117,21 @@ const Terms = () => {
           </Text>
         </ScrollView>
       )}
-<<<<<<< HEAD
     </SafeAreaView>
-=======
-    </>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   );
 };
 
 export default Terms;
 
-const styles = StyleSheet.create({
-<<<<<<< HEAD
-  safeArea: { flex: 1, backgroundColor: "#071426" },
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: palette.background },
   header: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18 },
-  headerTitle: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
+  headerTitle: { color: AudioColors.text, fontSize: 17, fontWeight: "700" },
   container: {
     flex: 1,
-    backgroundColor: "#071426",
+    backgroundColor: palette.background,
   },
   content: {
     paddingHorizontal: 20,
@@ -155,7 +139,7 @@ const styles = StyleSheet.create({
     paddingBottom: 150,
   },
   title: {
-    color: "#06dce7",
+    color: AudioColors.accent,
     fontSize: 26,
     fontWeight: "800",
     letterSpacing: -0.4,
@@ -163,33 +147,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   text: {
-    color: "#d8e2f2",
-    backgroundColor: "#0b1b35",
-    borderColor: "rgba(75,142,224,0.28)",
+    color: AudioColors.text,
+    backgroundColor: palette.surface,
+    borderColor: palette.separator,
     borderWidth: 1,
     borderRadius: 20,
     padding: 18,
     fontSize: 15,
     lineHeight: 25,
   },
-  bold: {
-    color: "#ffffff",
-    fontWeight: "700",
-=======
-  container: {
-    padding: 20,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  text: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  bold: {
-    fontWeight: 'bold',
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-  },
-});
+  bold: { color: AudioColors.text, fontWeight: "700" },
+  });
+};

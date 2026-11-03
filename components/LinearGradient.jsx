@@ -1,5 +1,5 @@
-import { Dimensions, StyleSheet, Text, View } from 'react-native'
-import React from 'react'
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import { Dimensions, StyleSheet, View } from 'react-native';import React from 'react'
 import { LinearGradient } from "expo-linear-gradient";
 let { width, height } = Dimensions.get("window");
 
@@ -8,9 +8,9 @@ const Lineargradient = () => {
     <LinearGradient
                colors={[
                  "transparent",
-                 "rgba(17,18,35,1)",
-                 "rgba(17,18,35,1)",
-                 "rgba(17,18,35,1)",
+                 "rgba(11,21,17,1)",
+                 "rgba(11,21,17,1)",
+                 "rgba(11,21,17,1)",
                ]}
                style={{
                  width: width,

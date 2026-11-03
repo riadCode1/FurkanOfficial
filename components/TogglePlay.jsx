@@ -1,7 +1,7 @@
 import React from "react";
-import { View, Text, TouchableOpacity, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { TouchableRipple } from "react-native-paper";
-import { Colors } from "../constants/Colors";
+import { AudioColors } from "../constants/Colors";
 import { MaterialIcons } from "@expo/vector-icons";
 
 const TogglePlay = ({
@@ -15,8 +15,7 @@ const TogglePlay = ({
 }) => {
   const { width } = useWindowDimensions();
 
-  // Example: Adjust button size based on screen width
-  const dynamicSize = width > 700 ? 56 : 48;
+  const dynamicSize = width > 700 ? 46 : 42;
 
   return (
     <TouchableRipple
@@ -34,7 +33,7 @@ const TogglePlay = ({
                 "الفاتحة"
               )
       }
-      rippleColor="rgba(0, 209, 255, 0.2)"
+      rippleColor="rgba(214, 179, 106, 0.2)"
       style={[
         styles.playPauseButton,
         {
@@ -47,8 +46,8 @@ const TogglePlay = ({
     >
       <MaterialIcons
         name={isPlaying ? "pause" : "play-arrow"}
-        size={24}
-        color={Colors.blue}
+        size={22}
+        color={AudioColors.background}
       />
     </TouchableRipple>
   );
@@ -56,7 +55,7 @@ const TogglePlay = ({
 
 const styles = {
   playPauseButton: {
-    backgroundColor: Colors.barbottom,
+    backgroundColor: AudioColors.accent,
     justifyContent: "center",
     alignItems: "center",
   },

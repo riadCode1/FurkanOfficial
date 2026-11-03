@@ -2,7 +2,7 @@
   "expo": {
     "name": "Furkan",
     "slug": "Furkan",
-    "version": "1.5.3",
+    "version": "2.5.5",
     "notification": {
       "icon": "./assets/images/icon.png",
       "color": "#000000"
@@ -13,24 +13,25 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-<<<<<<< HEAD
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       },
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       "runtimeVersion": {
         "policy": "appVersion"
       },
       "bundleIdentifier": "com.riadp1.Quran"
     },
     "android": {
+      "blockedPermissions": [
+  "android.permission.ACTIVITY_RECOGNITION"
+],
+      "versionCode": 130,
+      "edgeToEdgeEnabled": true,
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
-<<<<<<< HEAD
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
         "FOREGROUND_SERVICE",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -42,7 +43,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.riadp1.Quran",
-      "runtimeVersion": "1.5.3"
+      "runtimeVersion": "2.5.5"
     },
     "web": {
       "bundler": "metro",
@@ -63,7 +64,6 @@
           "origin": "https://node-1-gtzm.onrender.com"
         }
       ],
-     
       [
         "expo-splash-screen",
         {
@@ -87,22 +87,37 @@
       ],
       "expo-font",
       [
-<<<<<<< HEAD
         "expo-notifications",
         {
-          "sounds": ["./assets/audio/adhan.wav"]
+          "sounds": [
+            "./assets/audio/adhan-notifications/adhan_abdul_basit.wav",
+            "./assets/audio/adhan-notifications/adhan_abdul_ghaffar.wav",
+            "./assets/audio/adhan-notifications/adhan_abdul_hakam.wav",
+            "./assets/audio/adhan-notifications/adhan_adhan_al_aqsa.wav",
+            "./assets/audio/adhan-notifications/adhan_adhan_egypt.wav",
+            "./assets/audio/adhan-notifications/adhan_adhan_halab.wav",
+            "./assets/audio/adhan-notifications/adhan_adhan_madinah.wav",
+            "./assets/audio/adhan-notifications/adhan_adhan_makkah.wav",
+            "./assets/audio/adhan-notifications/adhan_al_hussaini.wav",
+            "./assets/audio/adhan-notifications/adhan_bakir_bash.wav",
+            "./assets/audio/adhan-notifications/adhan_hafez.wav",
+            "./assets/audio/adhan-notifications/adhan_hafiz_murad.wav",
+            "./assets/audio/adhan-notifications/adhan_minshawi.wav",
+            "./assets/audio/adhan-notifications/adhan_naghshbandi.wav",
+            "./assets/audio/adhan-notifications/adhan_saber.wav",
+            "./assets/audio/adhan-notifications/adhan_sharif_doman.wav",
+            "./assets/audio/adhan-notifications/adhan_yusuf_islam.wav"
+          ]
         }
-=======
-        "expo-notifications"
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       ],
+      "./plugins/withAndroidAdhanSounds.js",
       "expo-video",
       [
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 35,
-            "targetSdkVersion": 35,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
             "newArchEnabled": false
           }
         }
@@ -121,8 +136,9 @@
         "origin": "https://node-1-gtzm.onrender.com"
       },
       "eas": {
-        "projectId": "53349fe7-dd8a-4df8-a9c5-fe0fd5c0d96f"
+        "projectId": "113787d7-d311-4204-a822-c305596987b1"
       }
     }
   }
 }
+

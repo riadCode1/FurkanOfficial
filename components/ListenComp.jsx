@@ -1,260 +1,144 @@
+import { LocalizedText as Text } from "@/components/LocalizedText";
 import React, { useMemo } from "react";
-import { View, Text, useWindowDimensions } from "react-native";
-import Dropmenu from "./Dropmenu";
+import { View, StyleSheet } from "react-native";
 import { Image } from "expo-image";
-<<<<<<< HEAD
-import { getReciterImage } from "../constants/reciterArtwork";
 import { TouchableRipple } from "react-native-paper";
-import { Colors } from "../constants/Colors";
+import { getReciterImage } from "../constants/reciterArtwork";
+import { getThemePalette } from "../constants/Colors";
+import { images } from "../constants/images";
 import { useGlobalContext } from "../context/GlobalProvider";
 import { isTrackSelected } from "../constants/trackSelection";
-=======
-import { dataArray } from "../constants/RecitersImages";
-import { TouchableRipple } from "react-native-paper";
-import { Colors } from "../constants/Colors";
-import LottieView from "lottie-react-native";
-import { useGlobalContext } from "../context/GlobalProvider";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import ListeningItemOptions from "./ListeningItemOptions";
 
-const ListenComp = React.memo(
-  ({
-    languages,
-    handleReciterSelect,
+const ListenComp = ({
+  languages,
+  handleReciterSelect,
+  id,
+  mp3,
+  handleReciterDrop,
+  arabName,
+  reciterName,
+  chapterName,
+  chapterAr,
+  Chapterid,
+  index,
+  showTrackSelection,
+}) => {
+  const { color: activeReciterId, color2: activeChapterId, themePalette } = useGlobalContext();
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
+  const isSelected = showTrackSelection && isTrackSelected(
+    activeReciterId,
+    activeChapterId,
     id,
-    mp3,
-    handleReciterDrop,
-    arabName,
-    reciterName,
-    chapterName,
-    chapterAr,
-    Chapterid,
-    index,
-<<<<<<< HEAD
-    showTrackSelection,
-  }) => {
-    const { color, color2 } = useGlobalContext();
-    const { width } = useWindowDimensions();
-    const isSelected = showTrackSelection && isTrackSelected(color, color2, id, Chapterid);
-=======
-    handleClick,
-  }) => {
-    const { color, loading } = useGlobalContext();
-    const { width } = useWindowDimensions();
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+    Chapterid
+  );
 
-    // Adjust layout dynamically
-    const isLargeScreen = width > 768;
-
-    // Memoize formatted names
-    const formattedName = useMemo(() => {
-      const name = languages ? arabName : reciterName;
-      return name.length > 25 ? `${name.slice(0, 20)}...` : name;
-    }, [languages, arabName, reciterName]);
-
-    // Memoize image source
-    const imageSource = useMemo(
-      () => ({
-        uri:
-<<<<<<< HEAD
-          getReciterImage(id) ||
-          "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzCTMhnLo43ZCkuSoHwfvO8sj3nLMJLU9_EA&s",
-      }),
-      [id]
-=======
-          dataArray[id]?.image ||
-          "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzCTMhnLo43ZCkuSoHwfvO8sj3nLMJLU9_EA&s",
-      }),
-      [id, color]
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-    );
-
-    // Memoize the main content to prevent unnecessary re-renders
-    const mainContent = useMemo(
-      () => (
-<<<<<<< HEAD
-        <View style={isSelected ? styles.activeColor : null}>
-          <TouchableRipple
-            onPress={() => {
-=======
-        <View style={color === id ? styles.activeColor : null}>
-          <TouchableRipple
-            onPress={() => {
-              handleClick(id);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-              handleReciterSelect(id, index);
-            }}
-            activeOpacity={0.7}
-            rippleColor="rgba(200, 200, 200, 0.1)"
-            style={[
-              styles.listItem,
-              {
-                paddingHorizontal: isLargeScreen ? 32 : 16,
-              },
-            ]}
-          >
-            <View style={styles.itemContent}>
-              <View style={styles.buttonContent}>
-                <View style={styles.imageContainer}>
-                  <Image
-                    contentFit="cover"
-                    style={styles.image}
-                    source={imageSource || require("../assets/images/noImage.jpg")}
-                    cachePolicy="memory-disk"
-                  />
-                </View>
-                <View style={styles.textContainer}>
-                  <Text style={styles.reciterName}>{formattedName}</Text>
-                  <Text numberOfLines={1} style={styles.chapterName}>
-                    {languages ? chapterAr : chapterName}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.menuContainer}>
-                <Dropmenu
-                  handleReciterDrop={handleReciterDrop}
-                  chapter={chapterName}
-                  reciterName={reciterName}
-                  reciterID={id}
-                  arabName={arabName}
-                  chapterAr={chapterAr}
-                  chapteID={Chapterid}
-                  mp3={mp3}
-                />
-              </View>
-            </View>
-          </TouchableRipple>
+  return (
+    <View style={styles.row}>
+      <TouchableRipple
+        accessibilityRole="button"
+        accessibilityLabel={`Play ${chapterName} by ${reciterName}`}
+        onPress={() => handleReciterSelect(id, index)}
+        rippleColor="rgba(255,255,255,0.08)"
+        style={styles.trackButton}
+      >
+        <View style={styles.trackContent}>
+          <Image
+            contentFit="cover"
+            source={getReciterImage(id) || images.reciterPlaceholder}
+            style={styles.artwork}
+            cachePolicy="memory-disk"
+          />
+          <View style={styles.textContainer}>
+            <Text
+              numberOfLines={1}
+              style={[styles.reciterName, isSelected && styles.currentTrackText]}
+            >
+              {languages ? arabName : reciterName}
+            </Text>
+            <Text numberOfLines={1} style={styles.chapterName}>
+              {languages ? chapterAr : chapterName}
+            </Text>
+          </View>
         </View>
-      ),
-      [
-<<<<<<< HEAD
-        isSelected,
-=======
-        color,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-        id,
-        imageSource,
-        formattedName,
-        languages,
-        chapterAr,
-        chapterName,
-<<<<<<< HEAD
-        handleReciterSelect,
-        index,
-=======
-        handleClick,
-        handleReciterSelect,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-        handleReciterDrop,
-        arabName,
-        reciterName,
-        Chapterid,
-        mp3,
-        isLargeScreen,
-      ]
-    );
+      </TouchableRipple>
 
-<<<<<<< HEAD
-    return <View>{mainContent}</View>;
-  }
-);
+      <View style={styles.menuContainer}>
+        <ListeningItemOptions
+          item={{ id, reciter_name: reciterName, translated_name: { name: arabName } }}
+          type="reciter"
+          targetChapter={{
+            id: Number(Chapterid),
+            name_simple: chapterName,
+            name_arabic: chapterAr,
+          }}
+          targetReciter={{
+            id: Number(id),
+            reciter_name: reciterName,
+            translated_name: { name: arabName },
+            image: getReciterImage(id),
+          }}
+          audioUrl={mp3}
+          onPlay={() => handleReciterSelect(id, index)}
+        />
+      </View>
+    </View>
+  );
+};
 
 ListenComp.displayName = "ListenComp";
 
-=======
-    return (
-      <View>
-        {loading ? (
-          <View
-            style={[
-              styles.lottie,
-              {
-                right: isLargeScreen ? 270 : 70,
-              },
-            ]}
-          >
-            <LottieView
-              source={require("../assets/images/Loading.json")}
-              style={{ width: "100%", height: "100%" }}
-              autoPlay
-              loop
-            />
-          </View>
-        ) : (
-          mainContent
-        )}
-      </View>
-    );
-  }
-);
-
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-const styles = {
-  container: {
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
+  row: {
+    minHeight: 78,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingStart: 24,
+    paddingEnd: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.separator,
+  },
+  trackButton: {
     flex: 1,
-    backgroundColor: Colors.background,
+    minWidth: 0,
+    borderRadius: 8,
   },
-<<<<<<< HEAD
-=======
-  lottie: {
-    width: "100%",
-    height: 50,
-  },
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-  listItem: {
+  trackContent: {
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
-    width: "100%",
-    height: 75,
-    justifyContent: "center",
-    paddingVertical: 8,
+    gap: 14,
   },
-  itemContent: {
-    flexDirection: "row",
-    width: "100%",
-    justifyContent: "space-between",
-  },
-  activeColor: {
-    backgroundColor: Colors.barbottom,
-  },
-  buttonContent: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  imageContainer: {
-    borderColor: "#00BCE5",
-    borderWidth: 1,
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    overflow: "hidden",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
+  artwork: {
+    width: 54,
+    height: 54,
+    borderRadius: 5,
+    backgroundColor: palette.artworkPlaceholder,
   },
   textContainer: {
-    justifyContent: "center",
-    alignItems: "flex-start",
-<<<<<<< HEAD
-    marginStart: 12,
-=======
-    marginLeft: 12,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   reciterName: {
-    color: "white",
-    fontWeight: "bold",
+    color: palette.text,
     fontSize: 16,
+    fontWeight: "600",
+  },
+  currentTrackText: {
+    color: palette.accentPressed,
   },
   chapterName: {
-    color: Colors.textGray,
-    fontSize: 12,
+    color: palette.secondaryText,
+    fontSize: 13,
   },
   menuContainer: {
-    marginTop: 10,
+    width: 42,
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
+  });
 };
 
 export default ListenComp;

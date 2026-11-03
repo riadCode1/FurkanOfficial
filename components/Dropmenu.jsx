@@ -1,30 +1,51 @@
+import {LocalizedText as Text, LocalizedTextInput as TextInput, LocalizedAlert as Alert} from "@/components/LocalizedText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useEffect, useState } from "react";
-<<<<<<< HEAD
-import {
-  View,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  Modal,
-  Alert,
-  ScrollView,
-} from "react-native";
-=======
-import { View, StyleSheet, Text, TouchableOpacity, Modal } from "react-native";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+import React, { useEffect, useMemo, useState } from "react";
+import { View, StyleSheet, TouchableOpacity, Modal, ScrollView } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Colors } from "../constants/Colors";
+import { AudioColors, getThemePalette } from "../constants/Colors";
 import { useIsFocused } from "@react-navigation/native";
 import { useGlobalContext } from "../context/GlobalProvider";
-<<<<<<< HEAD
 import {
   downloadRecitation,
   getDownloadedRecitation,
 } from "../constants/offlineDownloads";
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+
+const Colors = {
+  get background() { return AudioColors.background; },
+  get blue() { return AudioColors.accent; },
+  get text() { return AudioColors.text; },
+  get textGray() { return AudioColors.secondaryText; },
+};
+
+const useThemedStyles = () => {
+  const { themePalette } = useGlobalContext();
+  return useMemo(() => createStyles(themePalette), [themePalette]);
+};
+
+const FeedbackModal = ({ visible, title, message, icon, onClose }) => {
+  const styles = useThemedStyles();
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      visible={visible}
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.alertBox}>
+          <View style={styles.alertIconWrap}>
+            <MaterialIcons name={icon} size={25} color={Colors.blue} />
+          </View>
+          <View style={styles.alertCopy}>
+            <Text style={styles.alertTitle}>{title}</Text>
+            <Text style={styles.alertMessage}>{message}</Text>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
 
 const Dropmenu = ({
   reciterName,
@@ -34,12 +55,10 @@ const Dropmenu = ({
   chapterAr,
   mp3,
   reciterID,
-<<<<<<< HEAD
   RemoveItem = false,
   Remove,
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 }) => {
+  const styles = useThemedStyles();
   const SaveListe = [
     {
       id: chapteID,
@@ -54,7 +73,6 @@ const Dropmenu = ({
 
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertVisible2, setAlertVisible2] = useState(false);
-<<<<<<< HEAD
   const [playlistPickerVisible, setPlaylistPickerVisible] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [isSaved, setIsSaved] = useState(false);
@@ -143,11 +161,6 @@ const Dropmenu = ({
       Alert.alert("Could not create playlist", "Please try again.");
     }
   };
-=======
-  const [isSaved, setIsSaved] = useState(false);
-  const focused = useIsFocused(); // State to track if the item is saved
-  const { setLanguages, languages, modalVisible, loading } = useGlobalContext();
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 
   const saveToPlaylist = async (list) => {
     setIsSaved(true);
@@ -180,7 +193,6 @@ const Dropmenu = ({
   };
 
   const removeFromPlaylist = async (item) => {
-<<<<<<< HEAD
     if (RemoveItem && Remove) {
       await Remove(item);
       setIsSaved(false);
@@ -196,17 +208,6 @@ const Dropmenu = ({
         (id) => !(id.reciterID === item.reciterID && id.id === item.id)
       );
     });
-=======
-    setIsSaved(false);
-    const bookMark = await AsyncStorage.getItem("playList").then((token) => {
-      const res = JSON.parse(token);
-      return res.filter(
-        (id) => !(id.reciterID === item.reciterID && id.id === item.id)
-      );
-    });
-    !(item.id === chapteID && item.reciterID === reciterID);
-
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     await AsyncStorage.setItem("playList", JSON.stringify(bookMark));
     setAlertVisible2(true);
 
@@ -214,7 +215,6 @@ const Dropmenu = ({
       setAlertVisible2(false);
     }, 2000);
   };
-<<<<<<< HEAD
   useEffect(() => {
     let isMounted = true;
     AsyncStorage.getItem("playList")
@@ -237,27 +237,10 @@ const Dropmenu = ({
       isMounted = false;
     };
   }, [focused, chapteID, reciterID]);
-=======
-  const renderBookmark = async (list) => {
-    await AsyncStorage.getItem("playList").then((token) => {
-      const res = JSON.parse(token);
-      if (res) {
-        let data = res.find(
-          (val) => val.id === list.id && val.reciterID === list.reciterID
-        );
-        return data == null ? setIsSaved(false) : setIsSaved(true);
-      }
-    });
-  };
-  useEffect(() => {
-    renderBookmark(SaveListe[0]);
-  }, [focused]);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 
   return (
     <View style={styles.container}>
       <TouchableOpacity
-<<<<<<< HEAD
         accessibilityRole="button"
         accessibilityLabel={isDownloaded ? "Downloaded for offline listening" : "Download for offline listening"}
         activeOpacity={0.8}
@@ -278,17 +261,6 @@ const Dropmenu = ({
         onPress={() => (isSaved
           ? removeFromPlaylist(SaveListe[0])
           : saveToPlaylist(SaveListe[0]))}
-=======
-        activeOpacity={0.8}
-        style={{
-          justifyContent: "center",
-        }}
-        onPress={() => {
-          isSaved
-            ? removeFromPlaylist(SaveListe[0])
-            : saveToPlaylist(SaveListe[0]);
-        }}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
       >
         {isSaved ? (
           <MaterialIcons
@@ -305,7 +277,6 @@ const Dropmenu = ({
         )}
       </TouchableOpacity>
 
-<<<<<<< HEAD
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Add to a playlist"
@@ -316,71 +287,21 @@ const Dropmenu = ({
         <MaterialIcons name="playlist-add" size={25} color="white" />
       </TouchableOpacity>
 
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-      {/*Alert modal */}
+      <FeedbackModal
+        visible={alertVisible}
+        title={languages ? "تم الحفظ" : "Saved"}
+        message={languages ? "تمت إضافة السورة إلى المحفوظات" : "Chapter added to saved recitations"}
+        icon="bookmark-added"
+        onClose={() => setAlertVisible(false)}
+      />
 
-      {languages ? (
-        <Modal transparent={true} animationType="slide" visible={alertVisible}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.alertBox}>
-              <Text style={styles.alertTitle}>حفظ!</Text>
-              <Text style={styles.alertMessage}>
-                تمت إضافته السورة إلى المكتبة
-              </Text>
-            </View>
-          </View>
-        </Modal>
-      ) : (
-        <Modal transparent={true} animationType="slide" visible={alertVisible}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.alertBox}>
-<<<<<<< HEAD
-              <Text style={styles.alertTitle}>{languages ? "تم الحفظ" : "Saved!"}</Text>
-              <Text style={styles.alertMessage}>
-                {languages ? "تمت إضافة السورة إلى المحفوظات" : "Chapter added to saved recitations"}
-=======
-              <Text style={styles.alertTitle}>Saved!</Text>
-              <Text style={styles.alertMessage}>
-                chapter Added to the Playlist
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-              </Text>
-            </View>
-          </View>
-        </Modal>
-      )}
-
-      {/*Alert modal2 */}
-      {languages ? (
-        <Modal transparent={true} animationType="slide" visible={alertVisible2}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.alertBox}>
-              <Text style={styles.alertTitle}>تمت الإزالة</Text>
-              <Text style={styles.alertMessage}>
-                تمت إزالته السورة  من  المكتبة
-              </Text>
-            </View>
-          </View>
-        </Modal>
-      ) : (
-        <Modal transparent={true} animationType="slide" visible={alertVisible2}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.alertBox}>
-<<<<<<< HEAD
-              <Text style={styles.alertTitle}>{languages ? "تمت الإزالة" : "Removed"}</Text>
-              <Text style={styles.alertMessage}>
-                {languages ? "تمت إزالة السورة من المحفوظات" : "Chapter removed from saved recitations"}
-=======
-              <Text style={styles.alertTitle}>Removed</Text>
-              <Text style={styles.alertMessage}>
-                chapter Removed from Savelist
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-              </Text>
-            </View>
-          </View>
-        </Modal>
-      )}
-<<<<<<< HEAD
+      <FeedbackModal
+        visible={alertVisible2}
+        title={languages ? "تمت الإزالة" : "Removed"}
+        message={languages ? "تمت إزالة السورة من المحفوظات" : "Chapter removed from saved recitations"}
+        icon="bookmark-remove"
+        onClose={() => setAlertVisible2(false)}
+      />
 
       <Modal
         transparent
@@ -424,7 +345,7 @@ const Dropmenu = ({
               value={newPlaylistName}
               onChangeText={setNewPlaylistName}
               placeholder="New playlist name"
-              placeholderTextColor="#8190aa"
+              placeholderTextColor={AudioColors.mutedText}
               returnKeyType="done"
               maxLength={40}
               style={styles.playlistInput}
@@ -440,14 +361,13 @@ const Dropmenu = ({
           </View>
         </View>
       </Modal>
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-<<<<<<< HEAD
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
   container: { flexDirection: "row", alignItems: "center", gap: 4 },
   actionButton: {
     width: 40,
@@ -466,8 +386,8 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(3, 218, 197, 0.28)",
-    backgroundColor: Colors.background,
+    borderColor: AudioColors.separator,
+    backgroundColor: palette.background,
   },
   pickerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   pickerTitle: { color: Colors.text, fontSize: 20, fontWeight: "700" },
@@ -480,7 +400,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(169, 177, 188, 0.14)",
+    borderBottomColor: AudioColors.separator,
   },
   playlistOptionName: { flex: 1, color: Colors.text, fontSize: 14 },
   playlistCount: { color: Colors.textGray, fontSize: 12 },
@@ -490,7 +410,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "rgba(169, 177, 188, 0.25)",
+    borderColor: AudioColors.separator,
     borderRadius: 12,
     color: Colors.text,
   },
@@ -505,54 +425,51 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.blue,
   },
   createButtonText: { color: Colors.background, fontSize: 14, fontWeight: "700" },
-=======
-  container: {},
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   modalOverlay: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    bottom: 10,
-    backgroundColor: "rgba(0, 0, 0, 0.0)",
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingBottom: 44,
+    backgroundColor: "rgba(0, 0, 0, 0.24)",
   },
   alertBox: {
     width: "100%",
-    backgroundColor: "#fff",
-    paddingVertical: 10,
-
-    height: 80,
-    bottom: 0,
-    position: "absolute",
+    minHeight: 82,
+    flexDirection: "row",
     alignItems: "center",
+    padding: 15,
+    borderWidth: 1,
+    borderColor: AudioColors.separator,
+    borderRadius: 20,
+    backgroundColor: Colors.background,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 8,
   },
+  alertIconWrap: {
+    width: 46,
+    height: 46,
+    marginEnd: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 15,
+    backgroundColor: AudioColors.accentMuted,
+  },
+  alertCopy: { flex: 1 },
   alertTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 10,
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "700",
   },
   alertMessage: {
-    fontSize: 16,
-    color: "#555",
-    marginBottom: 20,
-    textAlign: "center",
+    marginTop: 3,
+    color: Colors.textGray,
+    fontSize: 13,
+    lineHeight: 18,
   },
-<<<<<<< HEAD
-=======
-  closeButton: {
-    backgroundColor: Colors.blue,
-    padding: 10,
-    borderRadius: 5,
-  },
-  closeButtonText: {
-    color: "#fff",
-    fontWeight: "bold",
-  },
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-});
+  });
+};
 
 export default Dropmenu;

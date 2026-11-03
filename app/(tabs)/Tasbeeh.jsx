@@ -1,14 +1,17 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, Vibration, useWindowDimensions } from "react-native";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View, Vibration, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Svg, { Circle } from "react-native-svg";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Colors } from "../../constants/Colors";
+import { AudioColors, getThemePalette } from "../../constants/Colors";
 import { useGlobalContext } from "../../context/GlobalProvider";
 import Goback from "../../components/Goback";
 import { useScrollToTop } from "../../context/ScrollToTopProvider";
+import TasbihIcon from "../../components/TasbihIcon";
+import { translateUiText } from "../../constants/translations";
 
 const TARGETS = [33, 99, 100];
 const VIBRATION_STORAGE_KEY = "tasbeehVibrationEnabled";
@@ -34,7 +37,8 @@ export default function Tasbeeh() {
   const handleScroll = useScrollToTop(scrollRef);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { languages, track } = useGlobalContext();
+  const { languages, checked, themePalette, track } = useGlobalContext();
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
   const [count, setCount] = useState(0);
   const [rounds, setRounds] = useState(0);
   const [target, setTarget] = useState(33);
@@ -94,9 +98,12 @@ export default function Tasbeeh() {
   };
 
   return (
-    <LinearGradient colors={["#12C7A0", "#00AFAE", "#149AB5"]} locations={[0, 0.52, 1]} style={styles.gradient}>
+    <LinearGradient
+      colors={[AudioColors.background, AudioColors.surface, AudioColors.elevated]}
+      locations={[0, 0.52, 1]}
+      style={styles.gradient}
+    >
       <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <Goback />
         <ScrollView
           ref={scrollRef}
           onScroll={handleScroll}
@@ -105,12 +112,17 @@ export default function Tasbeeh() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.topBar}>
-            <View style={styles.headerSpacer} />
+            <Goback
+              inline
+              style={[styles.topBarBack, languages && styles.topBarBackArabic]}
+            />
             <View style={styles.heading}>
+              <View style={styles.headingIcon}>
+                <TasbihIcon />
+              </View>
               <Text style={styles.headingEyebrow}>{languages ? "وِردُكَ اليومي" : "YOUR DAILY DHIKR"}</Text>
               <Text style={styles.headingTitle}>{languages ? "عداد التسبيح" : "Count your Tasbeeh"}</Text>
             </View>
-            <View style={styles.headerSpacer} />
           </View>
 
           <View style={styles.counterCard}>
@@ -123,11 +135,11 @@ export default function Tasbeeh() {
                 onPress={toggleVibration}
                 style={[styles.vibrationButton, vibrationEnabled && styles.vibrationButtonEnabled]}
               >
-                <MaterialIcons name="vibration" size={18} color={vibrationEnabled ? Colors.blue : "#A6C4C6"} />
+                <MaterialIcons name="vibration" size={24} color={vibrationEnabled ? AudioColors.accent : AudioColors.mutedText} />
               </Pressable>
-              <Text style={styles.cardCaption}>{languages ? "التسبيح" : "TASBEEH COUNTER"}</Text>
+              <Text style={styles.cardCaption}>{languages ? "" : " "}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={languages ? "إعادة التعيين" : "Reset counter"} onPress={reset} style={styles.resetButton}>
-                <MaterialIcons name="restart-alt" size={19} color="#A6C4C6" />
+                <MaterialIcons name="restart-alt" size={24} color={AudioColors.mutedText} />
               </Pressable>
             </View>
 
@@ -139,7 +151,10 @@ export default function Tasbeeh() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={languages ? "زيادة العداد" : "Increment Tasbeeh counter"}
-              accessibilityHint={languages ? `العدد ${count} من ${target}` : `Count ${count} of ${target}`}
+              accessibilityHint={translateUiText(
+                checked,
+                languages ? `العدد ${count} من ${target}` : `Count ${count} of ${target}`,
+              )}
               onPress={increment}
               style={styles.counterButton}
             >
@@ -156,7 +171,7 @@ export default function Tasbeeh() {
                   cx={ringSize / 2}
                   cy={ringSize / 2}
                   r={ringRadius}
-                  stroke="#F8A51B"
+                  stroke={AudioColors.accent}
                   strokeWidth={RING_STROKE}
                   strokeLinecap="round"
                   strokeDasharray={`${circumference} ${circumference}`}
@@ -225,7 +240,10 @@ export default function Tasbeeh() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={languages ? "زيادة العداد" : "Increment Tasbeeh counter"}
-        accessibilityHint={languages ? `العدد ${count} من ${target}` : `Count ${count} of ${target}`}
+        accessibilityHint={translateUiText(
+          checked,
+          languages ? `العدد ${count} من ${target}` : `Count ${count} of ${target}`,
+        )}
         onPress={increment}
         style={({ pressed }) => [
           styles.countAction,
@@ -233,22 +251,25 @@ export default function Tasbeeh() {
           pressed && styles.countActionPressed,
         ]}
       >
-        <MaterialIcons name="add" size={30} color={Colors.background} />
+        <MaterialIcons name="add" size={30} color={AudioColors.background} />
       </Pressable>
     </LinearGradient>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
   gradient: { flex: 1 },
   safeArea: { flex: 1 },
-  scrollContent: { flexGrow: 1, alignItems: "center", paddingHorizontal: 20, paddingTop: 22, paddingBottom: 220 },
-  topBar: { width: "100%", minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
-  backButton: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 21, backgroundColor: "rgba(5, 74, 81, 0.3)" },
-  headerSpacer: { width: 42, height: 42 },
-  heading: { flex: 1, alignItems: "center", marginBottom: 0 },
-  headingEyebrow: { color: "rgba(255,255,255,0.78)", fontSize: 10, fontWeight: "800", letterSpacing: 2.4 },
-  headingTitle: { color: "#FFFFFF", fontSize: 25, lineHeight: 34, fontWeight: "800", marginTop: 2 },
+  scrollContent: { flexGrow: 1, alignItems: "center", paddingHorizontal: 20, paddingTop: 10, paddingBottom: 220 },
+  topBar: { width: "100%", minHeight: 104, alignItems: "center", justifyContent: "center", marginBottom: 14, position: "relative" },
+  topBarBack: { position: "absolute", left: 0, top: 0, zIndex: 1, backgroundColor: palette.elevated, borderColor: palette.separator },
+  topBarBackArabic: { left: undefined, right: 0 },
+  heading: { alignItems: "center", marginBottom: 0, gap: 3 },
+  headingIcon: { width: 48, height: 48, alignItems: "center", justifyContent: "center", marginBottom: 4, borderRadius: 16, borderWidth: 1, borderColor: AudioColors.separator, backgroundColor: AudioColors.accentMuted },
+  headingEyebrow: { color: AudioColors.secondaryText, fontSize: 10, fontWeight: "800", letterSpacing: 2.4 },
+  headingTitle: { color: AudioColors.text, fontSize: 25, lineHeight: 34, fontWeight: "800", marginTop: 2 },
   counterCard: {
     width: "100%",
     maxWidth: 390,
@@ -258,22 +279,22 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.17)",
-    backgroundColor: "#07353B",
-    shadowColor: "#003E41",
+    borderColor: palette.separator,
+    backgroundColor: palette.surface,
+    shadowColor: palette.background,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.24,
     shadowRadius: 18,
     elevation: 9,
   },
   cardTopRow: { width: "100%", height: 30, flexDirection: "row", alignItems: "center" },
-  liveMark: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.blue },
-  cardCaption: { flex: 1, marginStart: 8, color: "#A6C4C6", fontSize: 9, fontWeight: "800", letterSpacing: 1.6 },
-  vibrationButton: { width: 34, height: 34, marginEnd: 6, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.07)" },
-  vibrationButtonEnabled: { backgroundColor: "rgba(3,218,197,0.13)" },
-  resetButton: { width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.07)" },
-  dhikrText: { color: "#F6F8ED", fontSize: 22, lineHeight: 34, fontWeight: "600", marginTop: 8 },
-  dhikrTranslation: { color: "#8CAEB0", fontSize: 11, marginTop: 1 },
+  liveMark: { width: 7, height: 7, borderRadius: 4, backgroundColor: AudioColors.accent },
+  cardCaption: { flex: 1, marginStart: 8, color: AudioColors.secondaryText, fontSize: 9, fontWeight: "800", letterSpacing: 1.6 },
+  vibrationButton: { width: 34, height: 34, marginEnd: 6, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: AudioColors.elevated },
+  vibrationButtonEnabled: { backgroundColor: AudioColors.accentMuted },
+  resetButton: { width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: AudioColors.elevated },
+  dhikrText: { color: AudioColors.text, fontSize: 22, lineHeight: 34, fontWeight: "600", marginTop: 8 },
+  dhikrTranslation: { color: AudioColors.secondaryText, fontSize: 11, marginTop: 1 },
   counterButton: { width: 250, height: 250, maxWidth: "100%", marginTop: 8, alignItems: "center", justifyContent: "center", borderRadius: 140 },
   countAction: {
     position: "absolute",
@@ -284,22 +305,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 4,
-    borderColor: "rgba(255,255,255,0.62)",
-    backgroundColor: "#F8A51B",
+    borderColor: AudioColors.separator,
+    backgroundColor: AudioColors.accent,
     elevation: 10,
-    shadowColor: "#003E41",
+    shadowColor: palette.background,
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.28,
     shadowRadius: 9,
   },
   countActionPressed: { transform: [{ scale: 0.94 }] },
-  countNumber: { color: "#F8A51B", fontSize: 66, lineHeight: 78, fontWeight: "300", fontVariant: ["tabular-nums"] },
-  tapHint: { color: "#9FC0C1", fontSize: 9, fontWeight: "800", letterSpacing: 1.8, marginTop: 1 },
+  countNumber: { color: AudioColors.accent, fontSize: 66, lineHeight: 78, fontWeight: "300", fontVariant: ["tabular-nums"] },
+  tapHint: { color: AudioColors.secondaryText, fontSize: 9, fontWeight: "800", letterSpacing: 1.8, marginTop: 1 },
   statsRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 6, marginTop: 7 },
-  statDivider: { width: 1, height: 31, backgroundColor: "rgba(255,255,255,0.14)" },
+  statDivider: { width: 1, height: 31, backgroundColor: AudioColors.separator },
   statRight: { alignItems: "flex-end" },
-  statLabel: { color: "#86A9AA", fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
-  statValue: { color: "#F2F8F4", fontSize: 14, fontWeight: "700", marginTop: 3 },
+  statLabel: { color: AudioColors.secondaryText, fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
+  statValue: { color: AudioColors.text, fontSize: 14, fontWeight: "700", marginTop: 3 },
   targetSection: { width: "100%", maxWidth: 390, marginTop: 17 },
   dhikrOptions: { gap: 8, paddingRight: 2 },
   dhikrOption: {
@@ -308,16 +329,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-    backgroundColor: "rgba(255,255,255,0.13)",
+    borderColor: AudioColors.separator,
+    backgroundColor: AudioColors.surface,
   },
-  dhikrOptionSelected: { borderColor: "#FFFFFF", backgroundColor: "#FFFFFF" },
-  dhikrOptionText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
-  dhikrOptionTextSelected: { color: "#087A75" },
-  targetTitle: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "700", marginBottom: 9, marginStart: 3 },
+  dhikrOptionSelected: { borderColor: AudioColors.accent, backgroundColor: AudioColors.accent },
+  dhikrOptionText: { color: AudioColors.secondaryText, fontSize: 11, fontWeight: "700" },
+  dhikrOptionTextSelected: { color: AudioColors.background },
+  targetTitle: { color: AudioColors.text, fontSize: 12, fontWeight: "700", marginBottom: 9, marginStart: 3 },
   targetRow: { flexDirection: "row", gap: 9 },
-  targetOption: { flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.35)", backgroundColor: "rgba(255,255,255,0.13)" },
-  targetOptionSelected: { borderColor: "#FFFFFF", backgroundColor: "#FFFFFF" },
-  targetValue: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
-  targetValueSelected: { color: "#087A75" },
-});
+  targetOption: { flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: AudioColors.separator, backgroundColor: AudioColors.surface },
+  targetOptionSelected: { borderColor: AudioColors.accent, backgroundColor: AudioColors.accent },
+  targetValue: { color: AudioColors.secondaryText, fontSize: 13, fontWeight: "700" },
+  targetValueSelected: { color: AudioColors.background },
+  });
+};

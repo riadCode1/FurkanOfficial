@@ -1,103 +1,65 @@
-<<<<<<< HEAD
+import {LocalizedText as Text, LocalizedTextInput as TextInput, LocalizedAlert as Alert} from "@/components/LocalizedText";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  StatusBar,
-=======
-import React, { useEffect, useState, useMemo, useRef } from "react";
-import {
-  TouchableOpacity,
-  StatusBar,
-  I18nManager,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-  View,
-  Text,
-  Animated,
-  useWindowDimensions,
-  StyleSheet,
-} from "react-native";
-<<<<<<< HEAD
+import { Modal, ScrollView, StatusBar, TouchableOpacity, View, useWindowDimensions, StyleSheet } from "react-native";
+import Animated from "react-native-reanimated";
+import { Image } from "expo-image";
 import { useGlobalSearchParams } from "expo-router";
-=======
-import { router, useGlobalSearchParams } from "expo-router";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
 import { FlashList } from "@shopify/flash-list";
 import SearchBar from "../../../components/SearchBar";
+import AudioCollectionHeader from "../../../components/AudioCollectionHeader";
 import { useGlobalContext } from "../../../context/GlobalProvider";
 import { fetchAudio, fetchChater } from "../../API/QuranApi";
-<<<<<<< HEAD
 import { NewData } from "../../../constants/NewData";
 import { getReciterImage } from "../../../constants/reciterArtwork";
 import SuratReader from "../../../components/SuratReader";
-import { Colors } from "../../../constants/Colors";
-import { images } from "../../../constants/noImage";
+import { getThemePalette } from "../../../constants/Colors";
+import { images as appImages } from "../../../constants/images";
 import TogglePlay from "../../../components/TogglePlay";
-import Lineargradient from "../../../components/LinearGradient";
 import Goback from "../../../components/Goback";
-import { useScrollToTop } from "../../../context/ScrollToTopProvider";
-=======
-import { dataArray } from "../../../constants/RecitersImages";
-import SuratReader from "../../../components/SuratReader";
-import { Colors } from "../../../constants/Colors";
-import { images } from "../../../constants/noImage";
-import { RFValue } from "react-native-responsive-fontsize";
-import TogglePlay from "../../../components/TogglePlay";
-import Lineargradient from "../../../components/LinearGradient";
-import Goback from "../../../components/Goback";
-import ArrowScroll from "../../../components/ArrowScroll";
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-import { Image, ImageBackground } from "expo-image";
+import { useAudioCollectionHeader } from "../../../hooks/useAudioCollectionHeader";
 
-const HEADER_MAX_HEIGHT = 420;
-const HEADER_MIN_HEIGHT_FACTOR = 0.25;
+const AnimatedFlashList = Animated.createAnimatedComponent(FlashList);
 
 const ReaderSurah = () => {
-  const { width, height } = useWindowDimensions();
-  const scrollY = useRef(new Animated.Value(0)).current;
-
-  const HEADER_MIN_HEIGHT = height * HEADER_MIN_HEIGHT_FACTOR;
-  const HEADER_SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
-
-  const smallHeaderOpacity = scrollY.interpolate({
-<<<<<<< HEAD
-    inputRange: [Math.max(0, HEADER_SCROLL_DISTANCE - 24), HEADER_SCROLL_DISTANCE + 48],
-    outputRange: [0, 1],
-=======
-    inputRange: [HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT, HEADER_SCROLL_DISTANCE, RFValue(350)],
-    outputRange: [0, 1, 1],
-    extrapolate: "clamp",
-  });
-
-  const ButtonTranslate = scrollY.interpolate({
-    inputRange: [0, 300],
-    outputRange: I18nManager.isRTL ? [-500, 0] : [500, 0],
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-    extrapolate: "clamp",
-  });
+  const { width } = useWindowDimensions();
 
   const params = useGlobalSearchParams();
   const { arab_name, name, id } = params;
+  const reciterArtworkUrl = getReciterImage(id);
+  const compactArtwork = reciterArtworkUrl
+    ? { uri: reciterArtworkUrl }
+    : appImages.reciterPlaceholder;
 
   const {
     languages,
-    setIsPlaying,
+    checked,
+    themePalette,
     isPlaying,
-    setIDchapter,
     playTrack,
-<<<<<<< HEAD
-=======
-    setTrackList,
-    color2,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     togglePlayback,
-    loading,
-    setloading,
+    idReader,
+    setShuffle,
+    shuffle,
+    repeatTrack,
+    toggleRepeat,
+    userPlaylists,
+    createUserPlaylist,
+    addItemToUserPlaylist,
   } = useGlobalContext();
+  const palette = getThemePalette(themePalette).audioColors;
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [playlistPickerVisible, setPlaylistPickerVisible] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
   const [dataAudio, setDataAudio] = useState([]);
-<<<<<<< HEAD
   const flashListRef = useRef(null);
-  const handleScroll = useScrollToTop(flashListRef);
+  const {
+    headerAnimatedStyle,
+    isHeaderInteractive,
+    onCollectionLayout,
+    onScroll,
+  } = useAudioCollectionHeader(flashListRef);
   const [chapters, setChapters] = useState([]);
 
   const filteredChapters = useMemo(() => {
@@ -119,7 +81,7 @@ const ReaderSurah = () => {
       ? Promise.resolve({ audio_files: customReciter.audio_files })
       : fetchAudio(id);
 
-    Promise.all([fetchChater(), audioRequest])
+    Promise.all([fetchChater(checked === "fr" ? "fr" : "ar"), audioRequest])
       .then(([chapterResponse, audioResponse]) => {
         if (!isCurrent) return;
         if (chapterResponse?.chapters) setChapters(chapterResponse.chapters);
@@ -130,221 +92,185 @@ const ReaderSurah = () => {
     return () => {
       isCurrent = false;
     };
-  }, [id]);
+  }, [checked, id]);
 
   const playSound = useCallback((uri, trackId, chapterName, names, arabName, Id) => {
-=======
-  const [filteredData, setFilteredData] = useState([]);
-  const flashListRef = useRef(null);
-  const [chapters, setchapters] = useState([]);
-
-  const scrollToTop = () => {
-    flashListRef.current?.scrollToOffset({ offset: 0, animated: true });
-  };
-
-  useEffect(() => {
-    getChapter();
-    fetchAudioUrl(id);
-
-    if (searchQuery.length > 1) {
-      fetchChater(searchQuery)
-        .then((suwarData) => {
-          const filteredRecitations = suwarData.chapters.filter(
-            (item) =>
-              item.name_simple?.toLowerCase()?.includes(searchQuery.toLowerCase()) ||
-              item.name_arabic?.toLowerCase()?.includes(searchQuery.toLowerCase())
-          );
-          setFilteredData(filteredRecitations);
-        })
-        .catch(console.error);
-    }
-  }, [languages, searchQuery, id, color2, loading]);
-
-  const getChapter = async () => {
-    try {
-      const data = await fetchChater();
-      if (data?.chapters) setchapters(data.chapters);
-    } catch (error) {
-      console.error("Error fetching chapters:", error);
-    }
-  };
-
-  const fetchAudioUrl = async (id) => {
-    try {
-      const data = await fetchAudio(id);
-      if (data?.audio_files) setDataAudio(data.audio_files);
-    } catch (error) {
-      console.error("Error fetching audio:", error);
-    }
-  };
-
-  const playSound = (uri, trackId, chapterName, names, arabName, Id) => {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     playTrack(
       { id: Id, url: uri, title: chapters, artist: names, artistAR: arabName, chapterID: trackId },
       trackId
     );
 
-<<<<<<< HEAD
   }, [playTrack, chapters]);
 
   const playAuto = useCallback((uri, trackId, chapterName, names, arabName, Id) => {
-=======
-    setTrackList(
-      dataAudio.map(() => ({
-        id,
-        title: chapters,
-        artist: name,
-        artistAR: arab_name,
-      }))
-    );
-  };
-
-  const playAuto = (uri, trackId, chapterName, names, arabName, Id) => {
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     playTrack(
       { id: Id, url: uri, title: chapters, artist: names, artistAR: arabName, chapterID: trackId },
       1
     );
 
-<<<<<<< HEAD
   }, [playTrack, chapters]);
+
+  const addCollectionToPlaylist = useCallback(async (playlistId) => {
+    try {
+      let addedCount = 0;
+      for (const chapter of chapters) {
+        const result = await addItemToUserPlaylist(playlistId, {
+          id: `${id}-${chapter.id}`,
+          chapterId: Number(chapter.id),
+          chapter: chapter.name_simple,
+          chapterAr: chapter.name_arabic,
+          reciterId: Number(id),
+          reciterName: name,
+          arabName: arab_name || name,
+        });
+        if (result.added) addedCount += 1;
+      }
+      setPlaylistPickerVisible(false);
+      Alert.alert(
+        languages ? "تمت إضافة التلاوات" : "Collection added",
+        languages
+          ? `تمت إضافة ${addedCount} سورة إلى قائمة التشغيل.`
+          : `Added ${addedCount} Surahs to the playlist.`
+      );
+    } catch (error) {
+      console.error("Could not add reciter collection to playlist:", error);
+      Alert.alert(
+        languages ? "تعذرت إضافة المجموعة" : "Could not add collection",
+        languages ? "حاول مرة أخرى." : "Please try again."
+      );
+    }
+  }, [chapters, addItemToUserPlaylist, id, name, arab_name, languages]);
+
+  const createPlaylistAndAddCollection = useCallback(async () => {
+    if (!newPlaylistName.trim()) {
+      Alert.alert(
+        languages ? "اسم قائمة التشغيل" : "Playlist name",
+        languages ? "أدخل اسمًا للقائمة الجديدة." : "Enter a name for the new playlist."
+      );
+      return;
+    }
+    try {
+      const playlistId = await createUserPlaylist(newPlaylistName);
+      if (!playlistId) return;
+      setNewPlaylistName("");
+      await addCollectionToPlaylist(playlistId);
+    } catch (error) {
+      console.error("Could not create playlist:", error);
+      Alert.alert(
+        languages ? "تعذر إنشاء القائمة" : "Could not create playlist",
+        languages ? "حاول مرة أخرى." : "Please try again."
+      );
+    }
+  }, [newPlaylistName, languages, createUserPlaylist, addCollectionToPlaylist]);
 
   const renderChapter = useCallback(({ item }) => (
     <SuratReader
       chapteID={item.id}
       id={id}
-      setIsPlaying={setIsPlaying}
       dataAudio={dataAudio}
       reciterName={name}
       data={item}
-      setSearchQuery={setSearchQuery}
-      setIDchapter={setIDchapter}
-      loading={loading}
       arab_name={arab_name}
       chapterAr={item.name_arabic}
       chapterName={item.name_simple}
       playAudio={playSound}
       languages={languages}
-      setloading={setloading}
     />
-  ), [id, setIsPlaying, dataAudio, name, setIDchapter, loading, arab_name, playSound, languages, setloading]);
-=======
-    setTrackList(
-      dataAudio.map(() => ({
-        id,
-        title: chapters,
-        artist: name,
-        artistAR: arab_name,
-      }))
-    );
-  };
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+  ), [id, dataAudio, name, arab_name, playSound, languages]);
 
   const renderHeader = useMemo(() => {
-    const isTablet = width >= 768;
+    const isCurrentReciterPlaying =
+      isPlaying && Number(idReader) === Number(id);
+    const artworkUrl = getReciterImage(id);
+    const artwork = artworkUrl
+      ? { uri: artworkUrl }
+      : appImages.reciterPlaceholder;
+
     return (
-      <>
-        <ImageBackground
-<<<<<<< HEAD
-          source={{ uri: getReciterImage(id) || images.image }}
-=======
-          source={{ uri: dataArray[id]?.image || images.image }}
-          blurRadius={20}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-          style={{
-            width: "100%",
-            height: isTablet ? 400 : 366,
-            alignItems: "center",
-            justifyContent: "center",
-            position: "relative",
+      <View onLayout={onCollectionLayout}>
+        <AudioCollectionHeader
+          artwork={artwork}
+          title={languages ? arab_name : name}
+          description={
+            languages
+              ? "\u0627\u0644\u0645\u0635\u062d\u0641 \u0627\u0644\u0643\u0627\u0645\u0644 \u0628\u0635\u0648\u062a \u0627\u0644\u0642\u0627\u0631\u0626"
+              : `The complete Quran recited by ${name}.`
+          }
+          creator={languages ? arab_name : name}
+          stats={`114 ${languages ? "\u0633\u0648\u0631\u0629" : "Surahs"} \u00b7 Murattal`}
+          isPlaying={isCurrentReciterPlaying}
+          onPlay={() => {
+            if (isCurrentReciterPlaying) {
+              togglePlayback();
+            } else {
+              playAuto(dataAudio[0]?.audio_url, 1, name, name, arab_name, id);
+            }
           }}
-        >
-<<<<<<< HEAD
-          <View pointerEvents="none" style={styles.heroScrim} />
-          <View style={[styles.imageContainer, { width: isTablet ? 140 : 146, height: isTablet ? 140 : 146 }]}>
-            <Image
-              contentFit="cover"
-              source={{ uri: getReciterImage(id) || images.image }}
-=======
-          <View style={[styles.imageContainer, { width: isTablet ? 140 : 146, height: isTablet ? 140 : 146 }]}>
-            <Image
-              contentFit="cover"
-              source={{ uri: dataArray[id]?.image || images.image }}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-              style={{ width: "100%", height: "100%" }}
-            />
-          </View>
-
-          <View style={[styles.BotHeader, { paddingHorizontal: isTablet ? 32 : 16 }]}>
-            <View style={{ width: isTablet ? 320 : 285 }}>
-<<<<<<< HEAD
-              <Text style={[styles.chapterNameText, { textAlign: languages ? "right" : "left" }]}>
-                {languages ? arab_name : name}
-              </Text>
-              <Text style={{ color: Colors.textGray, fontSize: 16, textAlign: languages ? "right" : "left" }}>
-=======
-              <Text style={[styles.chapterNameText, { textAlign: "left" }]}>
-                {languages ? arab_name : name}
-              </Text>
-              <Text style={{ color: Colors.textGray, fontSize: 16, textAlign: "left" }}>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-                114 {languages ? "سورة" : "Surah"}
-              </Text>
-            </View>
-
-            <TogglePlay
-              isPlaying={isPlaying}
-              playAuto={playAuto}
-              togglePlayback={togglePlayback}
-              name={name}
-              id={id}
-              arab_name={arab_name}
-              dataAudio={dataAudio}
-            />
-          </View>
-
-          <Lineargradient />
-        </ImageBackground>
-
-        <View style={{ alignItems: "center", marginTop: 24, marginBottom: 16 }}>
+          showShuffle
+          isShuffling={shuffle}
+          onToggleShuffle={() => setShuffle((enabled) => !enabled)}
+          showCollectionActions
+          isRepeating={repeatTrack}
+          onToggleRepeat={toggleRepeat}
+          onAddToPlaylist={() => setPlaylistPickerVisible(true)}
+        />
+        <View style={styles.searchContainer}>
           <SearchBar
             title={languages ? "ابحث عن سورة" : "Search Chapter"}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
-<<<<<<< HEAD
             filteredData={filteredChapters}
-=======
-            filteredData={filteredData}
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           />
         </View>
-      </>
+      </View>
     );
-<<<<<<< HEAD
-  }, [width, id, languages, searchQuery, filteredChapters, isPlaying, dataAudio, name, arab_name]);
-=======
-  }, [width, id, languages, searchQuery, filteredData, isPlaying, dataAudio]);
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+  }, [
+    id,
+    languages,
+    searchQuery,
+    filteredChapters,
+    isPlaying,
+    idReader,
+    dataAudio,
+    name,
+    arab_name,
+    playAuto,
+    togglePlayback,
+    shuffle,
+    setShuffle,
+    onCollectionLayout,
+    repeatTrack,
+    toggleRepeat,
+    styles.searchContainer,
+  ]);
 
   return (
     <View style={styles.container}>
-      <StatusBar backgroundColor="transparent" />
+      <StatusBar />
 
       {/* Small Header */}
-      <Animated.View style={[styles.smallHeader, { opacity: smallHeaderOpacity }]}>
+      <Animated.View
+        pointerEvents={isHeaderInteractive ? "auto" : "none"}
+        style={[styles.smallHeader, headerAnimatedStyle]}
+      >
         <View
           style={{
             flexDirection: "row",
             justifyContent: "space-between",
             width: "100%",
-            paddingTop: 30,
-            paddingRight: width >= 768 ? 32 : 16,
-            paddingLeft: width >= 768 ? 100 : 80,
+            paddingTop: 28,
+            paddingRight: languages
+              ? (width >= 768 ? 100 : 72)
+              : (width >= 768 ? 32 : 16),
+            paddingLeft: languages
+              ? 16
+              : (width >= 768 ? 100 : 72),
             alignItems: "center",
+            gap: 12,
           }}
         >
-          <View style={{ width: 200 }}>
+          <Image source={compactArtwork} style={styles.smallArtwork} contentFit="cover" />
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.chapterTextSmall, { fontSize: 20 }]}>
               {languages
                 ? arab_name?.length > 15
@@ -354,13 +280,13 @@ const ReaderSurah = () => {
                 ? name.slice(0, 15) + "..."
                 : name}
             </Text>
-            <Text style={{ color: Colors.textGray, fontSize: 14 }}>
+            <Text style={{ color: palette.secondaryText, fontSize: 14 }}>
               114 {languages ? "سورة" : "Surah"}
             </Text>
           </View>
 
           <TogglePlay
-            isPlaying={isPlaying}
+            isPlaying={isPlaying && Number(idReader) === Number(id)}
             playAuto={playAuto}
             togglePlayback={togglePlayback}
             name={name}
@@ -373,15 +299,11 @@ const ReaderSurah = () => {
 
       <Goback />
 
-      <FlashList
+      <AnimatedFlashList
         ListHeaderComponent={renderHeader}
         ref={flashListRef}
-<<<<<<< HEAD
         scrollEventThrottle={16}
-        onScroll={(event) => {
-          scrollY.setValue(event.nativeEvent.contentOffset.y);
-          handleScroll(event);
-        }}
+        onScroll={onScroll}
         contentContainerStyle={{ paddingBottom: 240 }}
         data={filteredChapters}
         estimatedItemSize={75}
@@ -389,105 +311,155 @@ const ReaderSurah = () => {
         renderItem={renderChapter}
       />
 
-=======
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-          useNativeDriver: false,
-        })}
-        contentContainerStyle={{ paddingBottom: 150 }}
-        data={searchQuery.length > 1 ? filteredData : chapters}
-        estimatedItemSize={75}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <SuratReader
-            chapteID={item.id}
-            id={id}
-            setIsPlaying={setIsPlaying}
-            dataAudio={dataAudio}
-            reciterName={name}
-            data={item}
-            setSearchQuery={setSearchQuery}
-            setIDchapter={setIDchapter}
-            loading={loading}
-            arab_name={arab_name}
-            chapterAr={item.name_arabic}
-            chapterName={item.name_simple}
-            playAudio={playSound}
-            languages={languages}
-            color={color2}
-            setloading={setloading}
-          />
-        )}
-      />
+      <Modal
+        visible={playlistPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPlaylistPickerVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.playlistModal}>
+            <Text style={styles.modalTitle}>
+              {languages ? "إضافة المجموعة إلى قائمة" : "Add collection to playlist"}
+            </Text>
+            <ScrollView style={styles.playlistList} keyboardShouldPersistTaps="handled">
+              {userPlaylists.map((playlist) => (
+                <TouchableOpacity
+                  key={playlist.id}
+                  accessibilityRole="button"
+                  onPress={() => addCollectionToPlaylist(playlist.id)}
+                  style={styles.playlistRow}
+                >
+                  <Text numberOfLines={1} style={styles.playlistName}>{playlist.name}</Text>
+                  <Text style={styles.playlistCount}>{playlist.items?.length || 0}</Text>
+                </TouchableOpacity>
+              ))}
+              {!userPlaylists.length && (
+                <Text style={styles.emptyPlaylistText}>
+                  {languages ? "أنشئ قائمة جديدة لإضافة السور." : "Create a playlist to save these Surahs."}
+                </Text>
+              )}
+            </ScrollView>
+            <TextInput
+              value={newPlaylistName}
+              onChangeText={setNewPlaylistName}
+              placeholder={languages ? "اسم قائمة جديدة" : "New playlist name"}
+              placeholderTextColor={palette.mutedText}
+              maxLength={40}
+              returnKeyType="done"
+              style={styles.playlistInput}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={createPlaylistAndAddCollection}
+              style={styles.createPlaylistButton}
+            >
+              <Text style={styles.createPlaylistText}>
+                {languages ? "إنشاء وإضافة" : "Create and add collection"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setPlaylistPickerVisible(false)}
+              style={styles.cancelButton}
+            >
+              <Text style={styles.cancelText}>{languages ? "إلغاء" : "Cancel"}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
-      <Animated.View style={[ { transform: [{ translateX: ButtonTranslate }] }]}>
-        <ArrowScroll scrollToTop={scrollToTop} />
-      </Animated.View>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
     </View>
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: palette.background,
   },
-  imageContainer: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.3,
-    shadowRadius: 100,
-    elevation: 10,
-    overflow: "hidden",
-    borderRadius: 2,
+  searchContainer: {
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 16,
   },
-<<<<<<< HEAD
-  heroScrim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(7, 20, 38, 0.58)",
-  },
-=======
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   smallHeader: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.tint,
-    height: 108,
-    backgroundColor: Colors.background,
+    borderBottomColor: palette.separator,
+    height: 96,
+    backgroundColor: palette.surface,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 2,
   },
   chapterTextSmall: {
-    color: "white",
+    color: palette.text,
     fontSize: 20,
     fontWeight: "bold",
   },
-  BotHeader: {
-    position: "absolute",
-    bottom: 0,
-    width: "100%",
-    zIndex: 99,
+  smallArtwork: {
+    width: 42,
+    height: 42,
+    borderRadius: 4,
+    backgroundColor: palette.artworkPlaceholder,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 24,
+    backgroundColor: "rgba(0,0,0,0.7)",
+  },
+  playlistModal: {
+    maxHeight: "80%",
+    padding: 20,
+    borderRadius: 20,
+    backgroundColor: palette.surface,
+  },
+  modalTitle: {
+    color: palette.text,
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 12,
+  },
+  playlistList: { maxHeight: 240 },
+  playlistRow: {
+    minHeight: 48,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.separator,
   },
-  chapterNameText: {
-    color: "white",
-    fontSize: 20,
-    fontWeight: "bold",
+  playlistName: { flex: 1, color: palette.text, fontSize: 15 },
+  playlistCount: { color: palette.secondaryText, fontSize: 12, marginLeft: 12 },
+  emptyPlaylistText: { color: palette.secondaryText, paddingVertical: 14, fontSize: 13 },
+  playlistInput: {
+    marginTop: 12,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: palette.separator,
+    borderRadius: 12,
+    color: palette.text,
   },
-  buttonScroll: {
-    position: "absolute",
-    bottom: 80,
-<<<<<<< HEAD
-    start: 20,
-=======
-    right: 20,
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
+  createPlaylistButton: {
+    minHeight: 46,
+    marginTop: 12,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.accent,
   },
-});
+  createPlaylistText: { color: palette.background, fontSize: 14, fontWeight: "700" },
+  cancelButton: { minHeight: 42, marginTop: 4, alignItems: "center", justifyContent: "center" },
+  cancelText: { color: palette.secondaryText, fontSize: 14, fontWeight: "600" },
+  });
+};
 
 export default ReaderSurah;

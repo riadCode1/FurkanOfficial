@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-<<<<<<< HEAD
-import React, { useRef } from "react";
+import { LocalizedText as Text } from "@/components/LocalizedText";
+import { ScrollView, StyleSheet, View } from "react-native";
+import React, { useMemo, useRef } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AudioColors, getThemePalette } from "../../../constants/Colors";
 import { useGlobalContext } from "../../../context/GlobalProvider";
 import Goback from "../../../components/Goback";
 import { useScrollToTop } from "../../../context/ScrollToTopProvider";
@@ -9,7 +10,8 @@ import { useScrollToTop } from "../../../context/ScrollToTopProvider";
 const Privacy = () => {
   const scrollRef = useRef(null);
   const handleScroll = useScrollToTop(scrollRef);
-  const { languages } = useGlobalContext();
+  const { languages, themePalette } = useGlobalContext();
+  const styles = useMemo(() => createStyles(themePalette), [themePalette]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -19,18 +21,6 @@ const Privacy = () => {
       </View>
       {languages ? (
         <ScrollView ref={scrollRef} onScroll={handleScroll} scrollEventThrottle={16} contentContainerStyle={styles.content} style={styles.container}>
-=======
-import React from "react";
-import { useGlobalContext } from "../../../context/GlobalProvider";
-
-const Privacy = () => {
-  const { languages } = useGlobalContext();
-
-  return (
-    <>
-      {languages ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: 200 }} style={styles.container}>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           <Text style={styles.title}>سياسة الخصوصية</Text>
           <Text style={styles.text}>
             <Text style={styles.bold}>تاريخ آخر تحديث:</Text> [23-03-2025]
@@ -69,7 +59,7 @@ const Privacy = () => {
             {"\n\n"}
             <Text style={styles.bold}>6. التغييرات على هذه السياسة</Text>
             {"\n"}
-            قد نقوم بتحديث سياسة الخصوصية هذه في المستقبل. سيتم نشر جميع التغييرات في هذه الصفحة مع تاريخ "آخر تحديث" محدث.
+            قد نقوم بتحديث سياسة الخصوصية هذه في المستقبل. سيتم نشر جميع التغييرات في هذه الصفحة مع تاريخ &quot;آخر تحديث&quot; محدث.
             {"\n\n"}
             <Text style={styles.bold}>7. اتصل بنا</Text>
             {"\n"}
@@ -77,11 +67,7 @@ const Privacy = () => {
           </Text>
         </ScrollView>
       ) : (
-<<<<<<< HEAD
         <ScrollView ref={scrollRef} onScroll={handleScroll} scrollEventThrottle={16} contentContainerStyle={styles.content} style={styles.container}>
-=======
-        <ScrollView contentContainerStyle={{ paddingBottom: 200 }} style={styles.container}>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
           <Text style={styles.title}>Privacy Policy</Text>
           <Text style={styles.text}>
             <Text style={styles.bold}>Last Updated:</Text> [23-03-2025]
@@ -120,7 +106,7 @@ const Privacy = () => {
             {"\n\n"}
             <Text style={styles.bold}>6. Changes to This Policy</Text>
             {"\n"}
-            We may update this Privacy Policy in the future. All changes will be posted on this page with a revised "Last Updated" date.
+            We may update this Privacy Policy in the future. All changes will be posted on this page with a revised &quot;Last Updated&quot; date.
             {"\n\n"}
             <Text style={styles.bold}>7. Contact Us</Text>
             {"\n"}
@@ -128,24 +114,21 @@ const Privacy = () => {
           </Text>
         </ScrollView>
       )}
-<<<<<<< HEAD
     </SafeAreaView>
-=======
-    </>
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
   );
 };
 
 export default Privacy;
 
-const styles = StyleSheet.create({
-<<<<<<< HEAD
-  safeArea: { flex: 1, backgroundColor: "#071426" },
+const createStyles = (themePalette) => {
+  const palette = getThemePalette(themePalette).audioColors;
+  return StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: palette.background },
   header: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18 },
-  headerTitle: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
+  headerTitle: { color: AudioColors.text, fontSize: 17, fontWeight: "700" },
   container: {
     flex: 1,
-    backgroundColor: "#071426",
+    backgroundColor: palette.background,
   },
   content: {
     paddingHorizontal: 20,
@@ -153,7 +136,7 @@ const styles = StyleSheet.create({
     paddingBottom: 150,
   },
   title: {
-    color: "#06dce7",
+    color: AudioColors.accent,
     fontSize: 26,
     fontWeight: "800",
     letterSpacing: -0.4,
@@ -161,9 +144,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   text: {
-    color: "#d8e2f2",
-    backgroundColor: "#0b1b35",
-    borderColor: "rgba(75,142,224,0.28)",
+    color: AudioColors.text,
+    backgroundColor: palette.surface,
+    borderColor: palette.separator,
     borderWidth: 1,
     borderRadius: 20,
     padding: 18,
@@ -171,23 +154,8 @@ const styles = StyleSheet.create({
     lineHeight: 25,
   },
   bold: {
-    color: "#ffffff",
+    color: AudioColors.text,
     fontWeight: "700",
-=======
-  container: {
-    padding: 20,
   },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  text: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  bold: {
-    fontWeight: 'bold',
->>>>>>> 7d68767e3b3e36ecc4e484959e2011d2fa7e78c3
-  },
-});
+  });
+};

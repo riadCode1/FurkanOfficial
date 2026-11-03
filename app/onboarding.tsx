@@ -1,191 +1,1511 @@
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from "@/components/LocalizedText";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
+import * as Notifications from "expo-notifications";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import React from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { AppState, ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Pressable, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Colors, themePalettes } from "@/constants/Colors";
+import { translateUiText } from "@/constants/translations";
 import { images } from "@/constants/images";
 import { useGlobalContext } from "@/context/GlobalProvider";
+import { LanguageProvider, type AppLanguage } from "@/constants/languageContext";
+import { setDeviceLocation } from "@/lib/location";
+import * as Location from "expo-location";
+import {
+  cancelNotificationsByType,
+  refreshPrayerNotifications,
+  scheduleAdhkarReminders,
+} from "@/constants/notificationReminders";
+
+const ONBOARDING_COMPLETE_KEY = "firstRunOnboardingCompleteV1";
+const USER_NAME_KEY = "userName";
+const LANGUAGES = [
+  { value: "en", label: "English", subtitle: "English · United States" },
+  { value: "ar", label: "العربية", subtitle: "Arabic · Saudi Arabia" },
+  { value: "fr", label: "French", subtitle: "French · France" },
+] as const;
+
+type PermissionState = "idle" | "granted" | "denied" | "unavailable";
 
 export default function OnboardingScreen() {
-  const { width } = useWindowDimensions();
-  const { languages } = useGlobalContext();
+  const { checked, setLanguages, setCurrentLocation, currentLocation, themePalette, setThemePalette } =
+    useGlobalContext();
+  const [step, setStep] = useState(0);
+  const [selectedLanguage, setSelectedLanguage] = useState<AppLanguage>(checked);
+  const [userName, setUserName] = useState("");
+  const [prayerAlertsEnabled, setPrayerAlertsEnabled] = useState(false);
+  const [adhkarRemindersEnabled, setAdhkarRemindersEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] =
+    useState<PermissionState>("idle");
+  const [locationPermission, setLocationPermission] =
+    useState<PermissionState>("idle");
+  const [canAskNotificationsAgain, setCanAskNotificationsAgain] =
+    useState(true);
+  const [canAskLocationAgain, setCanAskLocationAgain] = useState(true);
+  const [permissionLoading, setPermissionLoading] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [savingTheme, setSavingTheme] = useState(false);
+  const [error, setError] = useState("");
+  const isArabic = selectedLanguage === "ar";
 
-  const goToSignUp = () => router.replace("/(auth)/sign-up");
-  const goToSignIn = () => router.replace("/(auth)/sign-in");
+  const chooseTheme = async (paletteId: string) => {
+    if (savingTheme || paletteId === themePalette) return;
+    setSavingTheme(true);
+    try {
+      await setThemePalette(paletteId);
+    } catch (cause) {
+      console.error("Could not save onboarding color palette:", cause);
+      setError("Could not save your color palette. Please try again.");
+    } finally {
+      setSavingTheme(false);
+    }
+  };
+
+  useEffect(() => {
+    setSelectedLanguage(checked);
+  }, [checked]);
+
+  useEffect(() => {
+    let active = true;
+
+    void Promise.all([
+      AsyncStorage.getItem(USER_NAME_KEY),
+      AsyncStorage.getItem("prayerNotificationsEnabled"),
+      AsyncStorage.getItem("notificationsEnabled"),
+      AsyncStorage.getItem("adhkarRemindersEnabled"),
+    ])
+      .then(
+        ([
+          savedName,
+          prayerPreference,
+          legacyPrayerPreference,
+          adhkarPreference,
+        ]) => {
+          if (!active) return;
+          setUserName(savedName ?? "");
+          const savedPrayerPreference =
+            prayerPreference ?? legacyPrayerPreference;
+          if (savedPrayerPreference !== null)
+            setPrayerAlertsEnabled(savedPrayerPreference === "true");
+          if (adhkarPreference !== null)
+            setAdhkarRemindersEnabled(adhkarPreference === "true");
+        },
+      )
+      .catch((cause) =>
+        console.warn("Could not load onboarding preferences:", cause),
+      );
+
+    const refreshPermissions = async () => {
+      try {
+        const [notifications, location] = await Promise.all([
+          Notifications.getPermissionsAsync(),
+          Location.getForegroundPermissionsAsync(),
+        ]);
+        if (!active) return;
+
+        setNotificationPermission(
+          notifications.granted || notifications.status === "granted"
+            ? "granted"
+            : "denied",
+        );
+        setLocationPermission(
+          location.granted || location.status === "granted"
+            ? "granted"
+            : "denied",
+        );
+        setCanAskNotificationsAgain(notifications.canAskAgain);
+        setCanAskLocationAgain(location.canAskAgain);
+      } catch (cause) {
+        console.error("Could not read onboarding permissions:", cause);
+        if (active) {
+          setNotificationPermission("unavailable");
+          setLocationPermission("unavailable");
+          setError(
+            isArabic
+              ? "تعذر التحقق من الأذونات. يرجى المحاولة مرة أخرى."
+              : "Could not check permissions. Please try again.",
+          );
+        }
+      }
+    };
+
+    void refreshPermissions();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshPermissions();
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [isArabic]);
+
+  const enableNotifications = useCallback(async () => {
+    if (permissionLoading) return;
+    setPermissionLoading(true);
+    setError("");
+    try {
+      const existing = await Notifications.getPermissionsAsync();
+      if (!existing.canAskAgain && !existing.granted) {
+        await Linking.openSettings();
+        return false;
+      }
+      const result = existing.granted
+        ? existing
+        : await Notifications.requestPermissionsAsync();
+      const granted = result.granted || result.status === "granted";
+      setNotificationPermission(granted ? "granted" : "denied");
+      setCanAskNotificationsAgain(result.canAskAgain);
+      return granted;
+    } catch (cause) {
+      console.error(
+        "Could not request notification permission during onboarding:",
+        cause,
+      );
+      setNotificationPermission("unavailable");
+      setError(
+        isArabic
+          ? "تعذر طلب إذن الإشعارات. يرجى المحاولة مرة أخرى."
+          : "Could not request notification access. Please try again.",
+      );
+      return false;
+    } finally {
+      setPermissionLoading(false);
+    }
+  }, [isArabic, permissionLoading]);
+
+  const openPermissionSettings = useCallback(async () => {
+    if (permissionLoading) return;
+    setPermissionLoading(true);
+    setError("");
+    try {
+      await Linking.openSettings();
+    } catch (cause) {
+      console.error("Could not open app permission settings:", cause);
+      setError(
+        isArabic
+          ? "تعذر فتح الإعدادات. افتح إعدادات التطبيق يدويًا."
+          : "Could not open settings. Please open the app settings manually.",
+      );
+    } finally {
+      setPermissionLoading(false);
+    }
+  }, [isArabic, permissionLoading]);
+
+  const enableLocation = useCallback(async () => {
+    if (permissionLoading) return;
+    setPermissionLoading(true);
+    setError("");
+    try {
+      const existing = await Location.getForegroundPermissionsAsync();
+      if (!existing.canAskAgain && !existing.granted) {
+        await Linking.openSettings();
+        return;
+      }
+      const result = existing.granted
+        ? existing
+        : await Location.requestForegroundPermissionsAsync();
+      const granted = result.granted || result.status === "granted";
+      setLocationPermission(granted ? "granted" : "denied");
+      setCanAskLocationAgain(result.canAskAgain);
+      if (granted) await setDeviceLocation(setCurrentLocation);
+    } catch (cause) {
+      console.error("Could not enable location during onboarding:", cause);
+      setError(
+        isArabic
+          ? "تعذر طلب إذن الموقع. يرجى المحاولة مرة أخرى."
+          : "Could not request location access. Please try again.",
+      );
+    } finally {
+      setPermissionLoading(false);
+    }
+  }, [isArabic, permissionLoading, setCurrentLocation]);
+
+  const finishOnboarding = async () => {
+    if (finishing) return;
+    setFinishing(true);
+    setError("");
+    try {
+      const trimmedUserName = userName.trim();
+      if (trimmedUserName) {
+        await AsyncStorage.setItem(USER_NAME_KEY, trimmedUserName);
+      } else {
+        await AsyncStorage.removeItem(USER_NAME_KEY);
+      }
+      const canSendNotifications = notificationPermission === "granted";
+      const shouldEnablePrayerAlerts =
+        prayerAlertsEnabled && canSendNotifications;
+      const shouldEnableAdhkarReminders =
+        adhkarRemindersEnabled && canSendNotifications;
+      await AsyncStorage.setItem(
+        "notificationsEnabled",
+        String(shouldEnablePrayerAlerts),
+      );
+      await AsyncStorage.setItem(
+        "prayerNotificationsEnabled",
+        String(shouldEnablePrayerAlerts),
+      );
+      await AsyncStorage.setItem(
+        "adhkarRemindersEnabled",
+        String(shouldEnableAdhkarReminders),
+      );
+      try {
+        if (!shouldEnableAdhkarReminders) {
+          await cancelNotificationsByType("adhkar-reminder");
+        } else {
+          await scheduleAdhkarReminders(selectedLanguage);
+        }
+        if (!shouldEnablePrayerAlerts) {
+          await cancelNotificationsByType("prayer-time");
+        } else if (currentLocation) {
+          void refreshPrayerNotifications(
+            currentLocation,
+            selectedLanguage,
+          ).catch((cause) =>
+            console.warn(
+              "Could not schedule prayer alerts during onboarding:",
+              cause,
+            ),
+          );
+        }
+      } catch (cause) {
+        console.warn(
+          "Could not apply notification preferences during onboarding:",
+          cause,
+        );
+      }
+      await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, "true");
+      await setLanguages(selectedLanguage);
+      router.replace("/(tabs)/(Home)/Index");
+    } catch (cause) {
+      console.error("Could not finish onboarding:", cause);
+      try {
+        await AsyncStorage.removeItem(ONBOARDING_COMPLETE_KEY);
+      } catch (storageError) {
+        console.error(
+          "Could not reset onboarding completion after a failure:",
+          storageError,
+        );
+      }
+      setError(
+        isArabic
+          ? "تعذر حفظ الإعدادات. يرجى المحاولة مرة أخرى."
+          : "Could not save your preferences. Please try again.",
+      );
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  const advance = () => {
+    Keyboard.dismiss();
+    if (step < 4) {
+      setError("");
+      setStep((current) => current + 1);
+      if (
+        step === 3 &&
+        locationPermission !== "granted" &&
+        canAskLocationAgain
+      ) {
+        void enableLocation();
+      }
+      return;
+    }
+    void finishOnboarding();
+  };
+
+  const permissionStatusText = (status: PermissionState) => {
+    if (status === "granted") return isArabic ? "تم السماح" : "Allowed";
+    if (status === "denied")
+      return isArabic
+        ? "غير مسموح · يمكنك المتابعة"
+        : "Not allowed · you can continue";
+    if (status === "unavailable")
+      return isArabic ? "غير متاح الآن" : "Unavailable";
+    return isArabic ? "اختياري" : "Optional";
+  };
 
   return (
+    <LanguageProvider language={selectedLanguage}>
     <View style={styles.background}>
       <StatusBar style="light" />
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.logoArea}>
+        <View style={styles.topBar}>
+          {step > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isArabic ? "رجوع" : "Go back"}
+              onPress={() => {
+                setError("");
+                setStep((current) => Math.max(0, current - 1));
+              }}
+              style={[styles.backButton, isArabic && styles.backButtonArabic]}
+            >
+              <MaterialIcons
+                name={isArabic ? "arrow-forward" : "arrow-back"}
+                size={20}
+                color="#F4F1E8"
+              />
+            </Pressable>
+          ) : null}
           <Image
-            source={images.brandLogo}
+            source={images.authLogo}
             contentFit="contain"
-            accessibilityLabel={languages ? "شعار الفرقان" : "Furkan logo"}
-            style={[styles.logo, { width: Math.min(width * 0.2, 86) }]}
+            accessibilityLabel={isArabic ? "شعار الفرقان" : "Furkan logo"}
+            style={styles.logo}
           />
-        </View>
-
-        <View style={styles.artworkArea}>
-          <Image
-            source={images.onboardingArtwork}
-            contentFit="contain"
-            accessibilityLabel={languages ? "القرآن والمسجد والفانوس وسماعات الرأس" : "Quran, mosque, lantern, and headphones"}
-            style={styles.artwork}
-          />
-        </View>
-
-        <View style={styles.copyArea}>
-          <Text style={styles.title}>{languages ? "رحلتك مع القرآن" : "Your Quran Journey"}</Text>
-          <Text style={styles.titleAccent}>{languages ? "تبدأ من هنا" : "Starts Here"}</Text>
-          {!languages && <Text style={styles.arabicTitle}>ابدأ رحلتك مع القرآن</Text>}
-          <Text style={styles.description}>
-            {languages ? "اقرأ واستمع وتعلّم وارتقِ مع الفرقان." : <>Read, listen, learn, and grow{"\n"}with Furkan.</>}
+          <Text style={[styles.stepLabel, isArabic && styles.stepLabelArabic]}>
+            {isArabic ? `الخطوة ${step + 1} من 5` : `STEP ${step + 1} OF 5`}
           </Text>
         </View>
 
-        <View style={styles.actionsArea}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={languages ? "ابدأ الآن" : "Get started"}
-            onPress={goToSignUp}
-            style={({ pressed }) => [styles.continueButton, pressed && styles.pressed]}
+        <KeyboardAvoidingView
+          style={styles.content}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <ScrollView
+            style={styles.stepContent}
+            contentContainerStyle={styles.stepContentContainer}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <LinearGradient
-              colors={["#05E4D8", "#08C9F2"]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.buttonGradient}
-            >
-              <Text style={styles.continueText}>{languages ? "متابعة" : "Continue"}</Text>
-              <Feather name={languages ? "arrow-left" : "arrow-right"} size={24} color="#101A68" />
-            </LinearGradient>
-          </Pressable>
-          <View style={styles.authLinks}>
-            <Text style={styles.signInPrompt}>{languages ? "لديك حساب بالفعل؟ " : "Already have an account? "}</Text>
+            {step === 0 ? (
+              <>
+                <Text style={styles.eyebrow}>
+                  {isArabic ? "أهلاً بك في الفرقان" : "WELCOME TO FURKAN"}
+                </Text>
+                <Text style={styles.title}>
+                  {isArabic
+                    ? "رفيقك في رحلتك مع القرآن"
+                    : "Your companion for a closer Quran journey"}
+                </Text>
+                <Text style={styles.description}>
+                  {isArabic
+                    ? "استمع إلى قرائك المفضلين، وتصفّح السور، وتابع مواقيت الصلاة والأذكار في مكان واحد."
+                    : "Listen to your favorite reciters, explore every Surah, and keep prayer times and daily remembrance close."}
+                </Text>
+
+                <View style={styles.introFeatures}>
+                  <IntroFeature
+                    icon="headphones"
+                    title={isArabic ? "استمع للقرآن" : "Listen to Quran"}
+                    detail={
+                      isArabic
+                        ? "سور وقراء تختارهم"
+                        : "Surahs and reciters you choose"
+                    }
+                  />
+                  <IntroFeature
+                    icon="access-time"
+                    title={isArabic ? "اعرف وقت الصلاة" : "Know prayer times"}
+                    detail={
+                      isArabic
+                        ? "مواقيت محلية واتجاه القبلة"
+                        : "Local times and Qibla direction"
+                    }
+                  />
+                  <IntroFeature
+                    icon="favorite-border"
+                    title={
+                      isArabic ? "حافظ على وردك" : "Keep your daily practice"
+                    }
+                    detail={
+                      isArabic
+                        ? "أذكار الصباح والمساء"
+                        : "Morning and evening adhkar"
+                    }
+                  />
+                </View>
+
+                <View style={styles.availableLanguagesHeading}>
+                  <Text style={styles.availableLanguagesTitle}>
+                    {isArabic ? "لغة التطبيق" : "App language"}
+                  </Text>
+                  <Text style={styles.availableLanguagesCount}>
+                    {isArabic ? "٣ خيارات" : "3 options"}
+                  </Text>
+                </View>
+                <View style={styles.languageOptions}>
+                  {LANGUAGES.map((language) => {
+                    const selected = selectedLanguage === language.value;
+                    return (
+                      <Pressable
+                        key={language.value}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`${language.label}, ${
+                          selected
+                            ? isArabic
+                              ? "محدد"
+                              : "selected"
+                            : isArabic
+                              ? "غير محدد"
+                              : "not selected"
+                        }`}
+                        accessibilityState={{ checked: selected }}
+                        onPress={() => setSelectedLanguage(language.value)}
+                        style={({ pressed }) => [
+                          styles.languageOption,
+                          selected && styles.languageOptionSelected,
+                          isArabic && styles.languageOptionArabic,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <View style={styles.languageCopy}>
+                          <View
+                            style={[
+                              styles.languageIcon,
+                              selected && styles.languageIconSelected,
+                            ]}
+                          >
+                            {language.value === "ar" ? (
+                              <MaterialCommunityIcons
+                                name="abjad-arabic"
+                                size={25}
+                                color={selected ? Colors.background : "#B9C4B8"}
+                              />
+                            ) : (
+                              <MaterialIcons
+                                name="language"
+                                size={25}
+                                color={selected ? Colors.background : "#B9C4B8"}
+                              />
+                            )}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.languageName,
+                              language.value === "ar" && styles.textRight,
+                            ]}
+                          >
+                            {language.label}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.languageDetail,
+                              language.value === "ar" && styles.textRight,
+                            ]}
+                          >
+                            {language.subtitle}
+                          </Text>
+
+                          <View
+                            style={[
+                              styles.languageCheck,
+                              selected && styles.languageCheckSelected,
+                            ]}
+                          >
+                            {selected ? (
+                              <MaterialIcons
+                                name="check"
+                                size={18}
+                                color={Colors.background}
+                              />
+                            ) : null}
+                          </View>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : step === 1 ? (
+              <View style={styles.paletteStep}>
+                <View style={styles.paletteHero}>
+                  <Image
+                    source={images.onboardingArtwork}
+                    contentFit="cover"
+                    style={styles.paletteHeroImage}
+                  />
+                  <LinearGradient
+                    colors={["rgba(5, 15, 34, 0.06)", "rgba(5, 15, 34, 0.88)"]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.paletteHeroCopy}>
+                    <Text style={[styles.paletteHeroTitle, isArabic && styles.textRight]}>
+                      {isArabic ? "اختر مظهرك" : "Choose your theme"}
+                    </Text>
+                    <Text style={[styles.paletteHeroDescription, isArabic && styles.textRight]}>
+                      {isArabic
+                        ? "خصص تجربتك مع ألوان جميلة."
+                        : "Personalize your experience with a beautiful theme."}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.paletteOptions}>
+                  {Object.entries(themePalettes).map(([paletteId, palette]) => {
+                    const selected = themePalette === paletteId;
+                    return (
+                      <Pressable
+                        key={paletteId}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`${translateUiText(
+                          selectedLanguage,
+                          palette.name,
+                        )}, ${translateUiText(
+                          selectedLanguage,
+                          selected ? "selected" : "not selected",
+                        )}`}
+                        accessibilityState={{ checked: selected, disabled: savingTheme }}
+                        disabled={savingTheme}
+                        onPress={() => void chooseTheme(paletteId)}
+                        style={({ pressed }) => [
+                          styles.paletteOption,
+                          {
+                            backgroundColor: palette.audioColors.background,
+                            borderColor: selected
+                              ? palette.audioColors.accent
+                              : palette.audioColors.separator,
+                            borderWidth: selected ? 2 : 1,
+                            shadowColor: palette.audioColors.accent,
+                            shadowOpacity: selected ? 0.3 : 0,
+                            shadowRadius: selected ? 10 : 0,
+                            shadowOffset: { width: 0, height: 0 },
+                          },
+                          pressed && styles.pressed,
+                          isArabic && styles.rowReverse,
+                        ]}
+                      >
+                        <View style={styles.paletteOptionCopy}>
+                          <View style={[styles.paletteOptionHeading, isArabic && styles.rowReverse]}>
+                            <View
+                              style={[
+                                styles.paletteColorDot,
+                                {
+                                  backgroundColor: palette.audioColors.accent,
+                                  borderColor: palette.audioColors.text,
+                                },
+                              ]}
+                            />
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.paletteName,
+                                { color: palette.audioColors.text },
+                                isArabic && styles.textRight,
+                              ]}
+                            >
+                              {translateUiText(selectedLanguage, palette.name)}
+                            </Text>
+                          </View>
+                          <Text
+                            numberOfLines={2}
+                            style={[
+                              styles.paletteDescription,
+                              { color: palette.audioColors.secondaryText },
+                              isArabic && styles.textRight,
+                            ]}
+                          >
+                            {translateUiText(selectedLanguage, palette.description)}
+                          </Text>
+                          <View style={[styles.paletteSwatches, isArabic && styles.rowReverse]}>
+                            {[
+                              palette.audioColors.background,
+                              palette.audioColors.surface,
+                              palette.audioColors.accent,
+                              palette.audioColors.secondaryText,
+                            ].map((color) => (
+                              <View
+                                key={color}
+                                style={[
+                                  styles.paletteSwatch,
+                                  {
+                                    backgroundColor: color,
+                                    borderColor: palette.audioColors.separator,
+                                  },
+                                ]}
+                              />
+                            ))}
+                          </View>
+                        </View>
+                        <View
+                          style={[
+                            styles.palettePreview,
+                            {
+                              backgroundColor: palette.audioColors.surface,
+                              borderColor: palette.audioColors.separator,
+                            },
+                          ]}
+                        >
+                          <View style={styles.palettePreviewHeader}>
+                            <MaterialIcons
+                              name="menu-book"
+                              size={12}
+                              color={palette.audioColors.accent}
+                            />
+                            <View
+                              style={[
+                                styles.palettePreviewDot,
+                                { backgroundColor: palette.audioColors.secondaryText },
+                              ]}
+                            />
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.palettePreviewArabic,
+                              { color: palette.audioColors.text },
+                            ]}
+                          >
+                            بِسْمِ اللَّهِ
+                          </Text>
+                          <View
+                            style={[
+                              styles.palettePreviewTag,
+                              { backgroundColor: palette.audioColors.elevated },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.palettePreviewLabel,
+                                { color: palette.audioColors.accent },
+                              ]}
+                            >
+                              Al-Fatiha · 1
+                            </Text>
+                          </View>
+                        </View>
+                        {selected ? (
+                          <MaterialIcons
+                            name="check-circle"
+                            style={styles.paletteSelectedCheck}
+                            size={25}
+                            color={palette.audioColors.accent}
+                          />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : step === 2 ? (
+              <View style={styles.nameStep}>
+                <View style={styles.permissionIcon}>
+                  <MaterialIcons
+                    name="person-outline"
+                    size={42}
+                    color={Colors.blue}
+                  />
+                </View>
+                <Text style={[styles.eyebrow, isArabic && styles.textRight]}>
+                  {isArabic ? "تخصيص تجربتك" : "MAKE IT YOURS"}
+                </Text>
+                <Text style={[styles.title, isArabic && styles.textRight]}>
+                  {isArabic ? "اختر اسم المستخدم" : "Choose a username"}
+                </Text>
+                <Text
+                  style={[styles.description, isArabic && styles.textRight]}
+                >
+                  {isArabic
+                    ? "سيظهر اسمك في رسالة الترحيب على الصفحة الرئيسية. هذه الخطوة اختيارية."
+                    : "Your username will appear in the Home greeting. This step is optional."}
+                </Text>
+                <TextInput
+                  accessibilityLabel={isArabic ? "اسم المستخدم" : "Your name"}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  maxLength={32}
+                  onChangeText={setUserName}
+                  onSubmitEditing={advance}
+                  placeholder={
+                    isArabic ? "اكتب اسم المستخدم" : "Enter a username"
+                  }
+                  placeholderTextColor="#829084"
+                  returnKeyType="done"
+                  style={[styles.nameInput, isArabic && styles.textRight]}
+                  value={userName}
+                />
+                <Text
+                  style={[styles.optionalNote, isArabic && styles.textRight]}
+                >
+                  {isArabic
+                    ? "يمكنك تركه فارغًا والمتابعة."
+                    : "You can leave it blank and continue."}
+                </Text>
+              </View>
+            ) : step === 3 ? (
+              <PermissionStep
+                isArabic={isArabic}
+                icon="notifications-active"
+                title={isArabic ? "اختر تذكيراتك" : "Choose your reminders"}
+                description={
+                  isArabic
+                    ? "فعّل تنبيهات الأذان وأذكار الصباح والمساء. يمكنك اختيار ما تريد وتغييره لاحقًا من الإعدادات."
+                    : "Choose which reminders you want. One system permission enables both; you can change these choices later in Settings."
+                }
+                buttonLabel={
+                  notificationPermission === "granted"
+                    ? isArabic
+                      ? "تم السماح بالإشعارات"
+                      : "Notifications allowed"
+                    : notificationPermission === "denied" &&
+                        !canAskNotificationsAgain
+                      ? isArabic
+                        ? "افتح إعدادات التطبيق"
+                        : "Open app settings"
+                      : isArabic
+                        ? "السماح بالإشعارات"
+                        : "Allow notifications"
+                }
+                status={permissionStatusText(notificationPermission)}
+                onPress={() =>
+                  void (notificationPermission === "denied" &&
+                  !canAskNotificationsAgain
+                    ? openPermissionSettings()
+                    : enableNotifications())
+                }
+                enabled={notificationPermission === "granted"}
+                loading={permissionLoading}
+              >
+                <PreferenceRow
+                  isArabic={isArabic}
+                  icon="notifications-active"
+                  title={isArabic ? "تنبيهات الأذان" : "Adhan alerts"}
+                  detail={
+                    notificationPermission === "granted"
+                      ? isArabic
+                        ? "عند دخول وقت الصلاة"
+                        : "At each prayer time"
+                      : isArabic
+                        ? "اضغط للسماح بالتنبيهات"
+                        : "Tap to allow notifications"
+                  }
+                  value={
+                    prayerAlertsEnabled && notificationPermission === "granted"
+                  }
+                  onChange={(enabled) => {
+                    if (!enabled) {
+                      setPrayerAlertsEnabled(false);
+                      return;
+                    }
+                    void enableNotifications().then((granted) => {
+                      if (granted) setPrayerAlertsEnabled(true);
+                    });
+                  }}
+                  disabled={permissionLoading}
+                />
+                <PreferenceRow
+                  isArabic={isArabic}
+                  icon="wb-twilight"
+                  title={
+                    isArabic
+                      ? "أذكار الصباح والمساء"
+                      : "Morning and evening adhkar"
+                  }
+                  detail={
+                    notificationPermission === "granted"
+                      ? isArabic
+                        ? "تذكيران يوميًا"
+                        : "Two gentle reminders each day"
+                      : isArabic
+                        ? "اضغط للسماح بالتنبيهات"
+                        : "Tap to allow notifications"
+                  }
+                  value={
+                    adhkarRemindersEnabled &&
+                    notificationPermission === "granted"
+                  }
+                  onChange={(enabled) => {
+                    if (!enabled) {
+                      setAdhkarRemindersEnabled(false);
+                      return;
+                    }
+                    void enableNotifications().then((granted) => {
+                      if (granted) setAdhkarRemindersEnabled(true);
+                    });
+                  }}
+                  disabled={permissionLoading}
+                />
+              </PermissionStep>
+            ) : (
+              <PermissionStep
+                isArabic={isArabic}
+                icon="location-on"
+                title={
+                  isArabic
+                    ? "مواقيت الصلاة واتجاه القبلة"
+                    : "Prayer times and Qibla, wherever you are"
+                }
+                description={
+                  isArabic
+                    ? "استخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة بدقة. لن يُستخدم إلا لهذه الميزات."
+                    : "Your location helps calculate local prayer times and the Qibla direction. It is used only for these features."
+                }
+                buttonLabel={
+                  locationPermission === "granted"
+                    ? isArabic
+                      ? "تم السماح بالموقع"
+                      : "Location allowed"
+                    : locationPermission === "denied" && !canAskLocationAgain
+                      ? isArabic
+                        ? "افتح إعدادات التطبيق"
+                        : "Open app settings"
+                      : isArabic
+                        ? "السماح أثناء استخدام التطبيق"
+                        : "Allow while using the app"
+                }
+                status={permissionStatusText(locationPermission)}
+                onPress={() =>
+                  void (locationPermission === "denied" && !canAskLocationAgain
+                    ? openPermissionSettings()
+                    : enableLocation())
+                }
+                enabled={locationPermission === "granted"}
+                loading={permissionLoading}
+              >
+                <View style={styles.privacyNote}>
+                  <MaterialIcons
+                    name="lock-outline"
+                    size={18}
+                    color="#A8B0AA"
+                  />
+                  <Text style={styles.privacyNoteText}>
+                    {isArabic
+                      ? "إذن اختياري. يمكنك المتابعة واختيار موقعك لاحقًا."
+                      : "Optional. You can continue and choose a location later."}
+                  </Text>
+                </View>
+              </PermissionStep>
+            )}
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+            ) : null}
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <View style={styles.progressDots}>
+              {[0, 1, 2, 3, 4].map((index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.progressDot,
+                    index === step && styles.progressDotActive,
+                  ]}
+                />
+              ))}
+            </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={languages ? "تسجيل الدخول" : "Sign in"}
-              onPress={goToSignIn}
-              hitSlop={12}
-              style={({ pressed }) => pressed && styles.pressed}
+              disabled={finishing || permissionLoading || savingTheme}
+              onPress={advance}
+              style={({ pressed }) => [
+                styles.continueButton,
+                pressed && styles.pressed,
+                (finishing || permissionLoading || savingTheme) && styles.disabled,
+              ]}
             >
-              <Text style={styles.signInLink}>{languages ? "دخول" : "Sign In"}</Text>
+              <LinearGradient
+                colors={["#D6B36A", "#08C9F2"]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={[styles.buttonGradient, isArabic && styles.rowReverse]}
+              >
+                {finishing ? (
+                  <ActivityIndicator color={Colors.background} />
+                ) : (
+                  <>
+                    <Text style={styles.continueText}>
+                      {step === 4
+                        ? isArabic
+                          ? "ابدأ استخدام الفرقان"
+                          : "Start using Furkan"
+                        : isArabic
+                          ? "التالي"
+                          : "Next"}
+                    </Text>
+                    <View style={styles.continueArrow}>
+                      <MaterialIcons
+                        name={isArabic ? "arrow-back" : "arrow-forward"}
+                        size={20}
+                        color={"white"}
+                      />
+                    </View>
+                  </>
+                )}
+              </LinearGradient>
             </Pressable>
+            {step === 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={advance}
+                disabled={finishing || permissionLoading}
+                style={styles.skipButton}
+              >
+                <Text style={styles.skipText}>
+                  {isArabic ? "تخطي" : "Skip"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
+    </LanguageProvider>
+  );
+}
+
+type PermissionStepProps = {
+  isArabic: boolean;
+  icon: keyof typeof MaterialIcons.glyphMap;
+  title: string;
+  description: string;
+  status: string;
+  buttonLabel: string;
+  onPress: () => void;
+  enabled: boolean;
+  loading: boolean;
+  children?: React.ReactNode;
+};
+
+function IntroFeature({
+  icon,
+  title,
+  detail,
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <View style={styles.introFeature}>
+      <View style={styles.introFeatureIcon}>
+        <MaterialIcons name={icon} size={18} color={Colors.blue} />
+      </View>
+      <View style={styles.introFeatureCopy}>
+        <Text style={styles.introFeatureTitle}>{title}</Text>
+        <Text style={styles.introFeatureDetail}>{detail}</Text>
+      </View>
+    </View>
+  );
+}
+
+function PreferenceRow({
+  isArabic,
+  icon,
+  title,
+  detail,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  isArabic: boolean;
+  icon: keyof typeof MaterialIcons.glyphMap;
+  title: string;
+  detail: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      accessibilityLabel={title}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [
+        styles.preferenceRow,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.preferenceCopy}>
+        <View
+          style={[styles.preferenceTitleRow, isArabic && styles.rowReverse]}
+        >
+         
+          <View className=" flex gap-5 my-4 flex-row items-center justify-between">
+             <View style={styles.preferenceIcon}>
+            <MaterialIcons name={icon} size={20} color={Colors.blue} />
+          </View>
+          <View>
+             <Text numberOfLines={1} style={styles.preferenceTitle}>
+            {title}
+          </Text>
+
+          <Text numberOfLines={1} style={styles.preferenceDetail}>
+            {detail}
+          </Text>
+          </View>
+           
+          </View>
+          
+         
+
+          <View style={[styles.switchTrack, value && styles.switchTrackOn]}>
+            <View style={[styles.switchThumb, value && styles.switchThumbOn]} />
           </View>
         </View>
-      </SafeAreaView>
+      </View>
+    </Pressable>
+  );
+}
+
+function PermissionStep({
+  isArabic,
+  icon,
+  title,
+  description,
+  status,
+  buttonLabel,
+  onPress,
+  enabled,
+  loading,
+  children,
+}: PermissionStepProps) {
+  return (
+    <View style={styles.permissionStep}>
+      <View style={styles.permissionIcon}>
+        <MaterialIcons name={icon} size={42} color={Colors.blue} />
+      </View>
+      <Text style={[styles.eyebrow, isArabic && styles.textRight]}>
+        {isArabic ? "تحكم في إعداداتك" : "YOUR CHOICE"}
+      </Text>
+      <Text style={[styles.title, isArabic && styles.textRight]}>{title}</Text>
+      <Text style={[styles.description, isArabic && styles.textRight]}>
+        {description}
+      </Text>
+      {children}
+      <View style={[styles.statusCard, isArabic && styles.rowReverse]}>
+        <MaterialIcons
+          name={enabled ? "check-circle" : "info-outline"}
+          size={22}
+          color={enabled ? Colors.blue : "#B9C4B8"}
+        />
+        <Text style={styles.statusText}>{status}</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={enabled || loading}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.permissionButton,
+          enabled && styles.permissionButtonEnabled,
+          pressed && styles.pressed,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={Colors.background} />
+        ) : (
+          <Text style={styles.permissionButtonText}>{buttonLabel}</Text>
+        )}
+      </Pressable>
+      <Text style={styles.optionalNote}>
+        {isArabic
+          ? "يمكنك تغيير الإذن لاحقًا من إعدادات جهازك."
+          : "You can change this permission later in your device settings."}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  background: {
-    flex: 1,
-    backgroundColor: "#071426",
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: 24,
-  },
-  logoArea: {
-    flex: 0.14,
+  background: { flex: 1, backgroundColor: "#0B1511" },
+  safeArea: { flex: 1, paddingHorizontal: 24 },
+  topBar: {
+    position: "relative",
+    minHeight: 54,
     alignItems: "center",
     justifyContent: "center",
   },
-  logo: {
-    height: "86%",
-  },
-  artworkArea: {
-    flex: 0.34,
+  backButton: {
+    position: "absolute",
+    left: 0,
+    zIndex: 1,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 20,
+    backgroundColor: "#16231B",
   },
-  artwork: {
-    width: "108%",
+  backButtonArabic: { left: undefined, right: 0 },
+  rowReverse: { flexDirection: "row-reverse" },
+  logo: { width: 72, height: 44 },
+  stepLabel: {
+    position: "absolute",
+    right: 0,
+    color: "#8B8B8B",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  stepLabelArabic: { right: undefined, left: 0 },
+  content: { flex: 1, position: "relative" },
+  stepContent: { flex: 1, marginTop: 24 },
+  stepContentContainer: { flexGrow: 1, paddingBottom: 140 },
+  eyebrow: {
+    color: "#D6B36A",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 2,
+    marginBottom: 6,
+  },
+  title: { color: "#F4F1E8", fontSize: 25, fontWeight: "800", lineHeight: 31 },
+  description: { color: "#B9C4B8", fontSize: 14, lineHeight: 20, marginTop: 7 },
+  availableLanguagesHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  availableLanguagesTitle: {
+    color: "#F4F1E8",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  availableLanguagesCount: {
+    color: "#B9C4B8",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  languageOptions: {
+    justifyContent: "space-between",
+    marginVertical: 12,
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  languageOption: {
+    flex: 1,
+    minHeight: 88,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    justifyContent: "center",
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(24,24,24,0.92)",
+    overflow: "visible",
+  },
+  languageOptionSelected: {
+    borderColor: Colors.blue,
+    backgroundColor: "#283629",
+  },
+  languageOptionArabic: { flexDirection: "row-reverse" },
+  languageIcon: {
+    width: 54,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.07)",
+  },
+  languageIconSelected: { backgroundColor: Colors.blue },
+  languageCopy: {
+    flexDirection: "row",
+    textAlign: "center",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    width: "100%",
+  },
+  languageName: {
+    alignSelf: "stretch",
+    color: "#F4F1E8",
+    fontSize: 19,
+    fontWeight: "700",
+    includeFontPadding: false,
+  },
+  languageDetail: {
+    alignSelf: "stretch",
+    color: "#B9C4B8",
+    fontSize: 12,
+    fontWeight: "500",
+    includeFontPadding: false,
+  },
+  languageCheck: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+    borderRadius: 14,
+  },
+  languageCheckSelected: {
+    borderColor: Colors.blue,
+    backgroundColor: Colors.blue,
+  },
+  introFeatures: {
+    gap: 6,
+    marginTop: 18,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    borderRadius: 18,
+    backgroundColor: "#132019",
+  },
+  introFeature: {
+    minHeight: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+  },
+  introFeatureIcon: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "rgba(214,179,106,0.14)",
+  },
+  introFeatureCopy: { flex: 1, gap: 1 },
+  introFeatureTitle: { color: "#F4F1E8", fontSize: 12, fontWeight: "700" },
+  introFeatureDetail: { color: "#A5B0A4", fontSize: 11 },
+  textRight: { textAlign: "right", writingDirection: "rtl" },
+  permissionStep: { flex: 1, justifyContent: "center", paddingVertical: 36 },
+  nameStep: { flex: 1, justifyContent: "center", paddingVertical: 36 },
+  paletteStep: { justifyContent: "center", paddingVertical: 12 },
+  paletteHero: {
+    height: 154,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    borderRadius: 22,
+    backgroundColor: "#101D3A",
+  },
+  paletteHeroImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
     height: "100%",
   },
-  copyArea: {
-    flex: 0.3,
+  paletteHeroCopy: { padding: 16 },
+  paletteHeroTitle: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "800",
+    lineHeight: 28,
+  },
+  paletteHeroDescription: {
+    color: "#D5DCF4",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  paletteOptions: { gap: 10, flexDirection: "column", marginTop: 14 },
+  paletteOption: {
+    minHeight: 106,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    padding: 10,
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  paletteOptionCopy: { flex: 1, minWidth: 0, gap: 5 },
+  paletteOptionHeading: { flexDirection: "row", alignItems: "center", gap: 7 },
+  paletteColorDot: { width: 9, height: 9, borderWidth: 1, borderRadius: 5 },
+  paletteSwatches: { flexDirection: "row", alignItems: "center", marginTop: 1 },
+  paletteSwatch: {
+    width: 15,
+    height: 15,
+    marginRight: -3,
+    borderWidth: 1,
+    borderRadius: 8,
+  },
+  paletteName: { flexShrink: 1, fontSize: 14, fontWeight: "700" },
+  paletteDescription: { fontSize: 10, lineHeight: 14 },
+  palettePreview: {
+    width: 92,
+    height: 82,
+    justifyContent: "space-between",
+    padding: 7,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  palettePreviewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  palettePreviewDot: { width: 4, height: 4, borderRadius: 2 },
+  palettePreviewArabic: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  palettePreviewTag: {
+    alignSelf: "stretch",
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    borderRadius: 5,
+  },
+  palettePreviewLabel: { fontSize: 7, fontWeight: "700", textAlign: "center" },
+  paletteSelectedCheck: { flexShrink: 0 },
+  nameInput: {
+    minHeight: 54,
+    marginTop: 24,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+    borderRadius: 16,
+    backgroundColor: "#16231B",
+    color: "#F4F1E8",
+    fontSize: 16,
+  },
+  permissionIcon: {
+    width: 82,
+    height: 82,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: "rgba(214,179,106,0.28)",
+    backgroundColor: "rgba(214,179,106,0.12)",
+    marginBottom: 28,
   },
-  title: {
-    color: "#F8F8FF",
-    fontSize: 29,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-    textAlign: "center",
+  statusCard: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    marginTop: 24,
+    borderRadius: 16,
+    backgroundColor: "#16231B",
   },
-  titleAccent: {
-    color: "#06DCE7",
-    fontSize: 31,
-    fontWeight: "700",
-    textAlign: "center",
+  privacyNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 15,
   },
-  arabicTitle: {
-    color: "#04DCE5",
-    fontSize: 25,
-    fontWeight: "600",
-    marginTop: 8,
-    textAlign: "center",
+  privacyNoteText: { flex: 1, color: "#A8B0AA", fontSize: 12, lineHeight: 18 },
+  preferenceRow: {
+    minHeight: 66,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 11,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "#132019",
   },
-  description: {
-    color: "#B6C6FF",
-    fontSize: 15,
-    lineHeight: 21,
-    marginTop: 13,
-    textAlign: "center",
-  },
-  actionsArea: {
-    flex: 0.22,
+  preferenceIcon: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
     justifyContent: "center",
-    paddingTop: 8,
+    borderRadius: 12,
+    backgroundColor: "rgba(214,179,106,0.12)",
   },
+  preferenceCopy: { flex: 1, gap: 3 },
+  preferenceTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  preferenceTitle: {
+    flex: 1,
+    color: "#F4F1E8",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  preferenceDetail: { color: "#8F8F8F", fontSize: 11 },
+  switchTrack: {
+    width: 42,
+    height: 25,
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    borderRadius: 13,
+    backgroundColor: "#414141",
+  },
+  switchTrackOn: { backgroundColor: Colors.blue },
+  switchThumb: {
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: "#F4F1E8",
+  },
+  switchThumbOn: { alignSelf: "flex-end" },
+  statusText: { color: "#D1D1D1", fontSize: 13, fontWeight: "600" },
+  permissionButton: {
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 13,
+    borderRadius: 16,
+    backgroundColor: Colors.blue,
+  },
+  permissionButtonEnabled: { backgroundColor: "#23402E" },
+  permissionButtonText: {
+    color: Colors.background,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  optionalNote: {
+    color: "#829084",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 13,
+  },
+  footer: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 2,
+    paddingTop: 7,
+    paddingBottom: 12,
+    backgroundColor: "#0B1511",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.06)",
+  },
+  progressDots: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 7,
+    marginBottom: 14,
+  },
+  progressDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#4A4A4A",
+  },
+  progressDotActive: { width: 20, backgroundColor: Colors.blue },
   continueButton: {
-    backgroundColor: "#05E4D8",
-    width: "100%",
-    height: 64,
-    borderRadius: 40,
+    minHeight: 54,
     overflow: "hidden",
+    borderRadius: 50,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
   },
   buttonGradient: {
-    flex: 1,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
   },
-  continueText: {
-    color: "#101A68",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  authLinks: {
-    flexDirection: "row",
+  continueText: { color: "white", fontSize: 17, fontWeight: "800" },
+  continueArrow: {
+    width: 32,
+    height: 32,
+    color: "white",
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 16,
+    borderRadius: 16,
   },
-  signInPrompt: {
-    color: "#8598F3",
-    fontSize: 15,
+  skipButton: {
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 3,
   },
-  signInLink: {
-    color: "#06DCE7",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  skipText: { color: "#A5B0A4", fontSize: 13, fontWeight: "600" },
+  errorText: { color: "#FFB4A9", fontSize: 13, lineHeight: 19, marginTop: 12 },
+  pressed: { opacity: 0.78, },
+  disabled: { opacity: 0.65 },
 });
