@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import Goback from "../../../components/Goback";
 import { AudioColors, Colors, themePalettes } from "../../../constants/Colors";
 import { translateUiText } from "../../../constants/translations";
@@ -82,15 +83,32 @@ export default function ThemeColors() {
                     palette.audioColors.background,
                     palette.audioColors.surface,
                     palette.audioColors.accent,
-                  ].map((color) => (
-                    <View
-                      key={color}
-                      className="-mr-1 h-9 w-9 rounded-full border"
-                      style={{
-                        backgroundColor: color,
-                        borderColor: AudioColors.separator,
-                      }}
-                    />
+                  ].map((color, index) => (
+                    paletteId === "plum" && index === 2 ? (
+                      <LinearGradient
+                        key={`${color}-gradient`}
+                        colors={themePalettes.plum.gradientColors}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={{
+                          width: 36,
+                          height: 36,
+                          marginRight: -4,
+                          borderRadius: 18,
+                          borderWidth: 1,
+                          borderColor: AudioColors.separator,
+                        }}
+                      />
+                    ) : (
+                      <View
+                        key={color}
+                        className="-mr-1 h-9 w-9 rounded-full border"
+                        style={{
+                          backgroundColor: color,
+                          borderColor: AudioColors.separator,
+                        }}
+                      />
+                    )
                   ))}
                 </View>
 

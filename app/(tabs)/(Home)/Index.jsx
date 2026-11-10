@@ -1,7 +1,7 @@
 ﻿import {LocalizedText as Text, LocalizedTextInput as TextInput, LocalizedAlert as Alert} from "@/components/LocalizedText";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Modal, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image, ImageBackground } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -29,6 +29,9 @@ import { translateUiText } from "../../../constants/translations";
 import TasbihIcon from "../../../components/TasbihIcon";
 
 const USER_NAME_KEY = "userName";
+const START_LISTENING_RECITERS_KEY = "home.startListening.reciterIds.v1";
+const ONBOARDING_COMPLETE_KEY = "firstRunOnboardingCompleteV1";
+const LANGUAGE_STORAGE_KEY = "checked";
 const DHIKR_REMINDERS = [
   {
     arabic: "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
@@ -79,7 +82,10 @@ const OFFLINE_START_LISTENING_CHAPTERS = [
 ];
 
 const createFallbackListeningItems = () => NewData.recitations
-  .filter((reciter) => Array.isArray(reciter.audio_files) && reciter.audio_files.length > 0)
+  .filter((reciter) => Number(reciter.id) !== 8
+    && reciter.status !== "inactive"
+    && Array.isArray(reciter.audio_files)
+    && reciter.audio_files.length > 0)
   .slice(0, 2)
   .flatMap((reciter) => OFFLINE_START_LISTENING_CHAPTERS.map((chapter) => {
     const audio = reciter.audio_files.find(
@@ -104,6 +110,9 @@ const Colors = {
 };
 
 const Index = () => {
+  const [isOnboardingCheckComplete, setIsOnboardingCheckComplete] = useState(false);
+  const [onboardingCheckError, setOnboardingCheckError] = useState("");
+  const [onboardingCheckAttempt, setOnboardingCheckAttempt] = useState(0);
   const scrollRef = useRef(null);
   const handleScroll = useScrollToTop(scrollRef);
   const isFocused = useIsFocused();
@@ -113,6 +122,7 @@ const Index = () => {
   const [chapterReciters, setChapterReciters] = useState([]);
   const [chapters, setChapters] = useState([]);
   const [listeningItems, setListeningItems] = useState(createFallbackListeningItems);
+  const [previousListeningReciterIds, setPreviousListeningReciterIds] = useState(null);
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
   const [dhikrIndex] = useState(() => Math.floor(Math.random() * DHIKR_REMINDERS.length));
   const [userName, setUserName] = useState("");
@@ -146,6 +156,58 @@ const Index = () => {
     playTrack,
   } = useGlobalContext();
   const translate = (value) => translateUiText(checked, value);
+
+  useEffect(() => {
+    let isMounted = true;
+    setOnboardingCheckError("");
+
+    const checkOnboarding = async () => {
+      try {
+        const [onboardingComplete, savedLanguage] = await Promise.all([
+          AsyncStorage.getItem(ONBOARDING_COMPLETE_KEY),
+          AsyncStorage.getItem(LANGUAGE_STORAGE_KEY),
+        ]);
+        if (!isMounted) return;
+
+        if (onboardingComplete !== "true" && savedLanguage === null) {
+          router.replace("/onboarding");
+          return;
+        }
+
+        setIsOnboardingCheckComplete(true);
+      } catch (error) {
+        console.error("Could not determine whether onboarding is complete:", error);
+        if (isMounted) {
+          setOnboardingCheckError(
+            "We couldn't load your saved settings. Please try again.",
+          );
+        }
+      }
+    };
+
+    void checkOnboarding();
+    return () => {
+      isMounted = false;
+    };
+  }, [onboardingCheckAttempt]);
+
+  useEffect(() => {
+    let isMounted = true;
+    AsyncStorage.getItem(START_LISTENING_RECITERS_KEY)
+      .then((value) => {
+        if (!isMounted) return;
+        const savedIds = value ? JSON.parse(value) : [];
+        setPreviousListeningReciterIds(Array.isArray(savedIds) ? savedIds.map(Number) : []);
+      })
+      .catch((error) => {
+        console.error("Failed to load previous listening suggestions:", error);
+        if (isMounted) setPreviousListeningReciterIds([]);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -206,8 +268,9 @@ const Index = () => {
       ]);
       const uniqueReciters = new Map();
       [...(reciterData?.recitations || []), ...NewData.recitations].forEach((item) => {
-        if (item?.id && item.status !== "inactive" && !uniqueReciters.has(item.id)) {
-          uniqueReciters.set(item.id, item);
+        const reciterId = Number(item?.id);
+        if (reciterId && reciterId !== 8 && item.status !== "inactive" && !uniqueReciters.has(reciterId)) {
+          uniqueReciters.set(reciterId, { ...item, id: reciterId });
         }
       });
       setReciters(Array.from(uniqueReciters.values()));
@@ -216,13 +279,19 @@ const Index = () => {
         || chapterReciterData?.reciters
         || chapterReciterData?.recitations
         || [];
-      setChapterReciters(availableChapterReciters
-        .filter((item) => item?.id)
-        .map((item) => ({
+      setChapterReciters(availableChapterReciters.flatMap((item) => {
+        const searchableReciter = uniqueReciters.get(Number(item?.id));
+        if (!searchableReciter) return [];
+        return [{
           ...item,
-          reciter_name: item.reciter_name || item.name || "Quran reciter",
-          translated_name: item.translated_name || { name: item.name || item.reciter_name || "قارئ قرآن" },
-        })));
+          ...searchableReciter,
+          id: Number(searchableReciter.id),
+          reciter_name: searchableReciter.reciter_name || item.name || "Quran reciter",
+          translated_name: searchableReciter.translated_name || {
+            name: item.name || searchableReciter.reciter_name || "قارئ قرآن",
+          },
+        }];
+      }));
     } catch (error) {
       console.error("Failed to load Home data:", error);
     }
@@ -234,16 +303,26 @@ const Index = () => {
 
   const activeChapterNumber = Number(currentTrack || IDchapter);
   const randomReciters = useMemo(() => {
-    const lastTwoReciters = chapterReciters.slice(-2);
-    const candidates = chapterReciters.slice(0, -2);
-    const shuffled = [...candidates];
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
-    }
-    const randomCount = Math.max(0, 6 - lastTwoReciters.length);
-    return [...shuffled.slice(0, randomCount), ...lastTwoReciters];
-  }, [chapterReciters]);
+    if (previousListeningReciterIds === null) return [];
+
+    const uniqueReciters = Array.from(
+      new Map(chapterReciters.map((reciter) => [Number(reciter.id), reciter])).values(),
+    );
+    const previousIds = new Set(previousListeningReciterIds);
+    const unseen = uniqueReciters.filter((reciter) => !previousIds.has(Number(reciter.id)));
+    const shuffle = (items) => {
+      const shuffled = [...items];
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+      }
+      return shuffled;
+    };
+
+    const shuffledUnseen = shuffle(unseen);
+    const shuffledPrevious = shuffle(uniqueReciters.filter((reciter) => previousIds.has(Number(reciter.id))));
+    return [...shuffledUnseen, ...shuffledPrevious].slice(0, 6);
+  }, [chapterReciters, previousListeningReciterIds]);
   const listeningMoods = useMemo(() => {
     const orderedChapters = [...chapters].sort((first, second) => first.id - second.id);
     const shortestSurah = [...orderedChapters].sort((first, second) => first.verses_count - second.verses_count)[0];
@@ -284,7 +363,13 @@ const Index = () => {
     }))
       .then((items) => {
         const availableItems = items.filter(Boolean);
-        if (active && availableItems.length > 0) setListeningItems(availableItems);
+        if (active && availableItems.length > 0) {
+          setListeningItems(availableItems);
+          void AsyncStorage.setItem(
+            START_LISTENING_RECITERS_KEY,
+            JSON.stringify(availableItems.map((item) => Number(item.reciter.id))),
+          ).catch((error) => console.error("Failed to save listening suggestions:", error));
+        }
       })
       .catch((error) => console.error("Failed to load reciter chapter audio:", error));
 
@@ -337,7 +422,10 @@ const Index = () => {
   };
 
   const openSearch = (section) => {
-    router.push({ pathname: "/Searchs", params: section ? { section } : {} });
+    router.push({
+      pathname: "/(tabs)/(Search)/Searchs",
+      params: section ? { section } : {},
+    });
   };
 
   const openChapter = (chapter) => {
@@ -571,6 +659,50 @@ const Index = () => {
     [isLargeScreen, themePalette],
   );
 
+  if (!isOnboardingCheckComplete) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: 28,
+          backgroundColor: Colors.background,
+        }}
+      >
+        {onboardingCheckError ? (
+          <>
+            <Text
+              accessibilityRole="alert"
+              style={{ color: Colors.text, fontSize: 15, lineHeight: 22, textAlign: "center" }}
+            >
+              {translate(onboardingCheckError)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOnboardingCheckAttempt((attempt) => attempt + 1)}
+              style={({ pressed }) => ({
+                minHeight: 46,
+                justifyContent: "center",
+                marginTop: 18,
+                paddingHorizontal: 24,
+                borderRadius: 15,
+                backgroundColor: Colors.blue,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <Text style={{ color: Colors.background, fontWeight: "700" }}>
+                {translate("Try again")}
+              </Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={Colors.blue} size="large" />
+        )}
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={["bottom,"]}>
       <ScrollView
@@ -583,6 +715,14 @@ const Index = () => {
         <View style={{ backgroundColor: Colors.background }}>
           <View style={styles.header}>
             <View style={styles.headerActions}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={translate(languages ? "ابحث عن السور أو القراء" : "Search surahs, reciters, or chapters")}
+                onPress={() => openSearch()}
+                style={styles.headerIconButton}
+              >
+                <MaterialIcons name="search" size={22} color={Colors.text} />
+              </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={translate("Notifications")}
@@ -613,15 +753,6 @@ const Index = () => {
             <Text style={styles.greetingSubtitle}>{languages ? "نسأل الله أن يملأ يومك بالبركة." : "May your day be filled with barakah."}</Text>
           </View>
 
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={translate(languages ? "ابحث عن السور أو القراء" : "Search surahs, reciters, or chapters")}
-            onPress={() => openSearch()}
-            style={styles.searchButton}
-          >
-            <MaterialIcons name="search" size={25} color={AudioColors.secondaryText} />
-            <Text style={styles.searchText}>{languages ? "ابحث عن سورة أو قارئ..." : "Search surahs, reciters, or chapters..."}</Text>
-          </TouchableOpacity>
         </View>
 
         <View style={styles.prayerSection}>
@@ -1098,11 +1229,11 @@ const createStyles = (isLargeScreen, themePalette) => {
   const horizontalInset = isLargeScreen ? 32 : 20;
   const palette = getThemePalette(themePalette);
   return StyleSheet.create({
-    screen: { marginTop: 20, flex: 1, backgroundColor: palette.audioColors.background },
+    screen: {  flex: 1, backgroundColor: palette.audioColors.background },
     scrollContent: { paddingBottom: 230 },
     header: {
       height: 64,
-      marginTop: 20,
+      marginTop: 50,
       paddingHorizontal: horizontalInset,
       flexDirection: "row",
       alignItems: "center",
@@ -1125,19 +1256,6 @@ const createStyles = (isLargeScreen, themePalette) => {
     greetingNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     greetingName: { color: Colors.text, fontSize: isLargeScreen ? 34 : 24, fontWeight: "700" },
     greetingSubtitle: { color: AudioColors.secondaryText, fontSize: isLargeScreen ? 18 : 13, marginTop: 4 },
-    searchButton: {
-      height: 54,
-      marginTop: 22,
-      marginHorizontal: horizontalInset,
-      paddingHorizontal: 16,
-      flexDirection: "row",
-      alignItems: "center",
-      borderRadius: 19,
-      borderWidth: 1,
-      borderColor: AudioColors.separator,
-      backgroundColor: AudioColors.elevated,
-    },
-    searchText: { marginStart: 12, color: AudioColors.secondaryText, fontSize: isLargeScreen ? 17 : 14 },
     dailySection: { marginTop: 25 },
     shortcutGrid: { gap: 9, marginHorizontal: horizontalInset },
     shortcutRow: { flexDirection: "row", gap: 9 },

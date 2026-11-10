@@ -510,20 +510,17 @@ export default function QiblaScreen() {
           <Text className="mt-1 text-center text-3xl font-extrabold" style={styles.primaryText}>
             {languages ? "محدد القبلة" : "Qibla Finder"}
           </Text>
-          <Text className="mt-2 text-center text-sm" style={styles.secondaryText}>
-            {languages ? "اعرف اتجاه الكعبة من موقعك." : "Face the Kaaba from wherever you are."}
-          </Text>
         </View>
 
-        <View className="mb-5 flex-row items-center rounded-2xl p-4" style={styles.surfaceCard}>
-          <View className="mr-3" style={styles.locationIcon}>
-            <MaterialIcons name="location-on" size={22} color={palette.accent} />
+        <View className="mb-3 flex-row items-center rounded-2xl px-3 py-2.5" style={styles.surfaceCard}>
+          <View className="mr-2.5" style={styles.locationIcon}>
+            <MaterialIcons name="location-on" size={18} color={palette.accent} />
           </View>
           <View className="flex-1">
             <Text className="text-xs font-semibold uppercase tracking-wider" style={styles.mutedText}>
               {languages ? "موقعك" : "Your location"}
             </Text>
-            <Text numberOfLines={1} className="mt-1 text-base font-bold" style={styles.primaryText}>
+            <Text numberOfLines={1} className="text-sm font-bold" style={styles.primaryText}>
               {loading && !position
                 ? languages ? "جارٍ تحديد موقعك…" : "Finding your location…"
                 : locationName ??
@@ -642,11 +639,11 @@ const createStyles = (themePalette: ThemePaletteId) => {
       backgroundColor: palette.surface,
     },
     locationIcon: {
-      width: 40,
-      height: 40,
+      width: 32,
+      height: 32,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 12,
+      borderRadius: 10,
       backgroundColor: palette.accentMuted,
     },
     errorCard: {

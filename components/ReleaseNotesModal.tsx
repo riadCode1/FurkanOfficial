@@ -12,12 +12,14 @@ type ReleaseNotesModalProps = {
   storeVersion: string | null;
   onDismiss: () => void;
   onUpdate: () => Promise<void>;
+  onOpenStore: () => Promise<void>;
 };
 
 export default function ReleaseNotesModal({
   storeVersion,
   onDismiss,
   onUpdate,
+  onOpenStore,
 }: ReleaseNotesModalProps) {
   const [visible, setVisible] = useState(false);
   const [isArabic, setIsArabic] = useState(false);
@@ -85,6 +87,19 @@ export default function ReleaseNotesModal({
     }
   };
 
+  const openStoreListing = async () => {
+    try {
+      await onOpenStore();
+    } catch (cause) {
+      console.error("Could not open the Furkan Play Store listing:", cause);
+      setError(
+        isArabic
+          ? "تعذر فتح متجر Google Play. ابحث عن الفرقان في المتجر."
+          : "Could not open Google Play. Search for Furkan in the store."
+      );
+    }
+  };
+
   const isRightToLeft = isArabic;
 
   return (
@@ -142,6 +157,16 @@ export default function ReleaseNotesModal({
                 {isArabic ? "تحديث من Google Play" : "Update from Google Play"}
               </Text>
             )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void openStoreListing()}
+            style={({ pressed }) => [styles.storeButton, pressed && styles.buttonPressed]}
+          >
+            <MaterialIcons name="open-in-new" size={17} color={AudioColors.accent} />
+            <Text style={styles.storeButtonText}>
+              {isArabic ? "عرض التطبيق في متجر Play" : "View app in Play Store"}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -228,6 +253,19 @@ const styles = StyleSheet.create({
     backgroundColor: AudioColors.accent,
   },
   updateButtonText: { color: AudioColors.background, fontSize: 15, fontWeight: "700" },
+  storeButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    alignSelf: "stretch",
+    marginTop: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: AudioColors.separator,
+  },
+  storeButtonText: { color: AudioColors.accent, fontSize: 14, fontWeight: "700" },
   laterButton: { minHeight: 43, alignItems: "center", justifyContent: "center", alignSelf: "stretch" },
   laterText: { color: AudioColors.secondaryText, fontSize: 14, fontWeight: "600" },
   buttonPressed: { opacity: 0.78 },

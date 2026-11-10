@@ -10,7 +10,7 @@ const _layout = () => {
           name="Searchs"
           options={{
             animationDuration: 250,
-            animation: "fade",
+            animation: "slide_from_right",
             headerShown: false,
           }}
         />

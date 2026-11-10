@@ -22,7 +22,7 @@ export default function SmartHifzShortcut({ languages }: SmartHifzShortcutProps)
           checked,
           languages ? "فتح حفظ القرآن" : "Open Smart Hifz",
         )}
-        className="min-h-[78px] flex-row items-center gap-3 rounded-[17px] border border-[rgba(214,179,106,0.2)] bg-elevated px-3 py-2.5"
+        className={`min-h-[78px] flex-row items-center gap-3 rounded-[17px] border bg-elevated px-3 py-2.5 ${themePalette === "plum" ? "border-[rgba(93,71,82,0.16)]" : "border-[rgba(214,179,106,0.2)]"}`}
       >
         <View className="h-[42px] w-[42px] items-center justify-center rounded-[14px] bg-elevated">
           <MaterialCommunityIcons
@@ -36,7 +36,7 @@ export default function SmartHifzShortcut({ languages }: SmartHifzShortcutProps)
             {languages ? "حفظ القرآن" : "Smart Hifz"}
           </Text>
           <Text numberOfLines={1} className="text-[11px] text-secondary">
-            {languages ? "احفظ الآيات وراجعها" : "Memorize and revise Quran verses."}
+            {languages ? "احفظ الآيات وراجعها" : "Learn new verses and review what you know."}
           </Text>
         </View>
         <MaterialCommunityIcons

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { StyleSheet, I18nManager, useWindowDimensions } from "react-native";
+import { StyleSheet, useWindowDimensions } from "react-native";
 import { TouchableRipple } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
 import { getThemePalette } from "../constants/Colors";
@@ -12,7 +12,7 @@ const Goback = ({ onPress, inline = false, style }) => {
   const { languages, themePalette } = useGlobalContext();
   const palette = getThemePalette(themePalette).audioColors;
   const styles = useMemo(() => createStyles(palette), [palette]);
-  const isRTL = languages || I18nManager.isRTL;
+  const isRTL = languages;
   const edgePosition = isRTL
     ? { right: leftPosition }
     : { left: leftPosition };
@@ -30,7 +30,7 @@ const Goback = ({ onPress, inline = false, style }) => {
       borderless={inline}
     >
       <MaterialIcons
-        name={ "arrow-back"}
+        name={isRTL ? "arrow-forward" : "arrow-back"}
         size={24}
         color={palette.text}
       />

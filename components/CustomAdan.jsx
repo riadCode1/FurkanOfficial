@@ -1,8 +1,12 @@
 import { LocalizedText as Text } from "@/components/LocalizedText";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, AppState, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
+import { ImageBackground } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { getThemePalette, Colors } from "../constants/Colors";
+import { images } from "../constants/images";
 import { useGlobalContext } from "@/context/GlobalProvider";
 import { setDeviceLocation } from "@/lib/location";
 import { schedulePrayerNotifications } from "../constants/notificationReminders";
@@ -16,6 +20,60 @@ const PRAYER_NAMES = {
 };
 
 const DAILY_PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+const PRAYER_CACHE_PREFIX = "prayerTimes.v1";
+
+const getPrayerCacheKey = (location, date, hasCoordinates) => {
+  const locationId = hasCoordinates
+    ? `${Number(location.latitude).toFixed(3)}_${Number(location.longitude).toFixed(3)}`
+    : `${location.city}_${location.country}`.toLocaleLowerCase();
+  return `${PRAYER_CACHE_PREFIX}.${encodeURIComponent(locationId)}.${date}`;
+};
+
+const getCalendarMonths = (date) => {
+  const months = [];
+  for (let offset = 0; offset < 2; offset += 1) {
+    const monthDate = new Date(date.getFullYear(), date.getMonth() + offset, 1);
+    months.push({
+      month: monthDate.getMonth() + 1,
+      year: monthDate.getFullYear(),
+    });
+  }
+  return months;
+};
+
+const cachePrayerCalendar = async (location, hasCoordinates, date) => {
+  const endpoint = hasCoordinates ? "calendar" : "calendarByAddress";
+  const params = new URLSearchParams({
+    method: "2",
+    ...(hasCoordinates
+      ? { latitude: String(location.latitude), longitude: String(location.longitude) }
+      : { address: `${location.city}, ${location.country}` }),
+  });
+  const calendars = await Promise.all(getCalendarMonths(date).map(async ({ month, year }) => {
+    const response = await fetch(
+      `https://api.aladhan.com/v1/${endpoint}/${year}/${month}?${params}`,
+    );
+    if (!response.ok) throw new Error(`Prayer calendar service returned ${response.status}.`);
+    const result = await response.json();
+    if (result?.code !== 200 || !Array.isArray(result?.data)) {
+      throw new Error(result?.status || "Prayer calendar was not returned.");
+    }
+    return result.data;
+  }));
+  const cacheEntries = calendars.flat().flatMap((day) => {
+    const dateKey = day?.date?.gregorian?.date;
+    if (typeof dateKey !== "string" || !day?.timings) return [];
+    return [[
+      getPrayerCacheKey(location, dateKey, hasCoordinates),
+      JSON.stringify({
+        timings: day.timings,
+        hijriDate: day.date?.hijri || null,
+        timeZone: day.meta?.timezone || null,
+      }),
+    ]];
+  });
+  if (cacheEntries.length > 0) await AsyncStorage.multiSet(cacheEntries);
+};
 
 const formatApiDate = (date, timeZone) => {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -62,6 +120,7 @@ export default function PrayerTimes() {
   const countdownRef = useRef(null);
   const { currentLocation, setCurrentLocation, languages, checked, themePalette } = useGlobalContext();
   const styles = useMemo(() => createStyles(themePalette), [themePalette]);
+  const isPlumPalette = themePalette === "plum";
 
   const handleSetLocation = useCallback(async () => {
     if (isSettingLocation) return;
@@ -72,6 +131,41 @@ export default function PrayerTimes() {
       setIsSettingLocation(false);
     }
   }, [isSettingLocation, setCurrentLocation]);
+
+  const updateNextPrayer = useCallback((timings) => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const next = DAILY_PRAYERS
+      .map((name) => ({
+        name,
+        time: new Date(`${today}T${String(timings[name]).slice(0, 5)}:00`),
+      }))
+      .find((prayer) => prayer.time > now);
+    const nextTime = next || {
+      name: "Fajr",
+      time: new Date(`${today}T${String(timings.Fajr).slice(0, 5)}:00`),
+    };
+    if (!next) nextTime.time.setDate(nextTime.time.getDate() + 1);
+    setNextPrayer(nextTime);
+
+    const updateCountdown = () => {
+      const remaining = nextTime.time.getTime() - Date.now();
+      if (remaining <= 0) {
+        setCountdown(languages ? "\u0627\u0644\u0622\u0646" : "Now");
+        clearInterval(countdownRef.current);
+        return;
+      }
+      const hours = Math.floor(remaining / 3_600_000);
+      const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+      const seconds = Math.floor((remaining % 60_000) / 1_000);
+      setCountdown(`${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`);
+    };
+
+    clearInterval(countdownRef.current);
+    updateCountdown();
+    countdownRef.current = setInterval(updateCountdown, 1000);
+    return nextTime;
+  }, [languages]);
 
   const fetchPrayerTimes = useCallback(async () => {
     const hasCoordinates = Number.isFinite(Number(currentLocation?.latitude))
@@ -84,9 +178,25 @@ export default function PrayerTimes() {
 
     setIsLoadingPrayerTimes(true);
     setPrayerTimesError(false);
+    setData(null);
+    let hasCachedPrayerTimes = false;
     try {
       const requestDate = new Date();
       const date = formatApiDate(requestDate);
+      const cacheKey = getPrayerCacheKey(currentLocation, date, hasCoordinates);
+      try {
+        const cachedValue = await AsyncStorage.getItem(cacheKey);
+        const cachedData = cachedValue ? JSON.parse(cachedValue) : null;
+        if (cachedData?.timings) {
+          setData(cachedData.timings);
+          setHijriDate(cachedData.hijriDate || null);
+          updateNextPrayer(cachedData.timings);
+          hasCachedPrayerTimes = true;
+        }
+      } catch (cacheError) {
+        console.warn("Could not read cached prayer times:", cacheError);
+      }
+
       const endpoint = hasCoordinates ? "timings" : "timingsByAddress";
       const params = new URLSearchParams({
         method: "2",
@@ -132,54 +242,38 @@ export default function PrayerTimes() {
 
       setHijriDate(localizedHijriDate);
       setData(prayerData.timings);
+      await AsyncStorage.setItem(cacheKey, JSON.stringify({
+        timings: prayerData.timings,
+        hijriDate: localizedHijriDate || null,
+      })).catch((cacheError) => {
+        console.warn("Could not cache prayer times:", cacheError);
+      });
       try {
         await schedulePrayerNotifications(prayerData.timings, checked);
       } catch (notificationError) {
         console.warn("Could not schedule prayer notifications:", notificationError);
       }
+      void cachePrayerCalendar(currentLocation, hasCoordinates, requestDate).catch((cacheError) => {
+        console.warn("Could not cache the prayer calendar for offline use:", cacheError);
+      });
 
       const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      const next = DAILY_PRAYERS
-        .map((name) => ({
-          name,
-          time: new Date(`${today}T${String(prayerData.timings[name]).slice(0, 5)}:00`),
-        }))
-        .find((prayer) => prayer.time > now);
-
-      const nextTime = next || {
-        name: "Fajr",
-        time: new Date(`${today}T${String(prayerData.timings.Fajr).slice(0, 5)}:00`),
-      };
-      if (!next) nextTime.time.setDate(nextTime.time.getDate() + 1);
-      setNextPrayer(nextTime);
-
+      const nextTime = updateNextPrayer(prayerData.timings);
       clearTimeout(timerRef.current);
-      clearInterval(countdownRef.current);
       timerRef.current = setTimeout(fetchPrayerTimes, nextTime.time.getTime() - now.getTime());
-      countdownRef.current = setInterval(() => {
-        const remaining = nextTime.time.getTime() - Date.now();
-        if (remaining <= 0) {
-          setCountdown(languages ? "\u0627\u0644\u0622\u0646" : "Now");
-          clearInterval(countdownRef.current);
-          return;
-        }
-        const hours = Math.floor(remaining / 3_600_000);
-        const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-        const seconds = Math.floor((remaining % 60_000) / 1_000);
-        setCountdown(`${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`);
-      }, 1000);
     } catch (error) {
       console.error("Failed to fetch prayer times:", error.response?.data || error.message);
-      setPrayerTimesError(
-        error?.name === "AbortError"
-          ? "The request timed out. Check your internet connection and retry."
-          : "Check your internet connection and retry."
-      );
+      if (!hasCachedPrayerTimes) {
+        setPrayerTimesError(
+          error?.name === "AbortError"
+            ? "The request timed out. Check your internet connection and retry."
+            : "Check your internet connection and retry."
+        );
+      }
     } finally {
       setIsLoadingPrayerTimes(false);
     }
-  }, [currentLocation, languages, checked]);
+  }, [currentLocation, checked, updateNextPrayer]);
 
   useEffect(() => {
     fetchPrayerTimes();
@@ -235,13 +329,26 @@ export default function PrayerTimes() {
   }
 
   return (
-    <View style={styles.card}>
+    <ImageBackground
+      source={images.prayerTimesBackgrounds[themePalette]}
+      contentFit="cover"
+      imageStyle={styles.backgroundImage}
+      style={styles.card}
+    >
+      <LinearGradient
+        colors={themePalette === "plum"
+          ? ["rgba(44, 20, 37, 0.30)", "rgba(36, 16, 31, 0.72)"]
+          : ["rgba(4, 17, 28, 0.32)", "rgba(4, 17, 28, 0.78)"]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
       <TouchableOpacity disabled={isSettingLocation} onPress={handleSetLocation} style={styles.locationRow}>
-        {isSettingLocation ? <ActivityIndicator size="small" color={Colors.blue} /> : <MaterialIcons name="location-on" size={16} color={Colors.blue} />}
+        {isSettingLocation ? <ActivityIndicator size="small" color={isPlumPalette ? "#FFB6D0" : Colors.blue} /> : <MaterialIcons name="location-on" size={16} color={isPlumPalette ? "#FFB6D0" : Colors.blue} />}
         <Text numberOfLines={1} style={styles.locationName}>
           {[currentLocation.city || currentLocation.state, currentLocation.country].filter(Boolean).join(", ") || (languages ? "الموقع الحالي" : "Current location")}
         </Text>
-        <MaterialIcons name="edit-location-alt" size={16} color={Colors.textGray} />
+        <MaterialIcons name="edit-location-alt" size={16} color={isPlumPalette ? "#F5DCE6" : Colors.textGray} />
       </TouchableOpacity>
 
       <View style={styles.nextPrayerRow}>
@@ -273,12 +380,16 @@ export default function PrayerTimes() {
               : `${hijriDate.day} ${hijriDate.month?.en} AH`}
         </Text>
       )}
-    </View>
+    </ImageBackground>
   );
 }
 
 const createStyles = (themePalette) => {
   const palette = getThemePalette(themePalette);
+  const isPlumPalette = themePalette === "plum";
+  const primaryTextColor = isPlumPalette ? "#FFF7FA" : palette.audioColors.text;
+  const secondaryTextColor = isPlumPalette ? "#F5DCE6" : palette.audioColors.secondaryText;
+  const accentColor = isPlumPalette ? "#FFB6D0" : palette.colors.blue;
   return StyleSheet.create({
   card: {
     marginHorizontal: 20,
@@ -286,8 +397,9 @@ const createStyles = (themePalette) => {
     borderRadius: 18,
     borderWidth: 1,
     borderColor: palette.audioColors.separator,
-    backgroundColor: palette.audioColors.surface,
+    overflow: "hidden",
   },
+  backgroundImage: { borderRadius: 18 },
   locationPrompt: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 10 },
   locationText: { flex: 1, color: palette.audioColors.secondaryText, fontSize: 13 },
   loading: { minHeight: 80, alignItems: "center", justifyContent: "center" },
@@ -295,18 +407,18 @@ const createStyles = (themePalette) => {
   retryText: { color: palette.colors.blue, fontSize: 13, fontWeight: "700" },
   errorDetail: { color: palette.colors.textGray, fontSize: 11, textAlign: "center", marginTop: 4 },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", maxWidth: "100%" },
-  locationName: { color: palette.audioColors.secondaryText, fontSize: 12, flexShrink: 1 },
+  locationName: { color: secondaryTextColor, fontSize: 12, flexShrink: 1 },
   nextPrayerRow: { marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  eyebrow: { color: palette.audioColors.secondaryText, fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
-  nextPrayerName: { color: palette.colors.text, fontSize: 22, fontWeight: "700", marginTop: 3 },
-  countdown: { color: palette.colors.blue, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  divider: { height: 1, backgroundColor: palette.audioColors.separator, marginVertical: 14 },
+  eyebrow: { color: secondaryTextColor, fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
+  nextPrayerName: { color: primaryTextColor, fontSize: 22, fontWeight: "700", marginTop: 3 },
+  countdown: { color: accentColor, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  divider: { height: 1, backgroundColor: isPlumPalette ? "rgba(255,255,255,0.28)" : palette.audioColors.separator, marginVertical: 14 },
   prayerRow: { flexDirection: "row", justifyContent: "space-between", gap: 5 },
   compactPrayerRow: { gap: 2 },
   prayerItem: { flex: 1, minWidth: 0, alignItems: "center", gap: 5 },
-  prayerName: { color: palette.audioColors.secondaryText, fontSize: 10, fontWeight: "500" },
-  prayerTime: { color: palette.colors.text, fontSize: 11, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  dateText: { color: palette.colors.textGray, fontSize: 10, marginTop: 13 },
+  prayerName: { color: secondaryTextColor, fontSize: 10, fontWeight: "500" },
+  prayerTime: { color: primaryTextColor, fontSize: 11, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  dateText: { color: secondaryTextColor, fontSize: 10, marginTop: 13 },
   dateTextArabic: { textAlign: "right", writingDirection: "rtl" },
   });
 };

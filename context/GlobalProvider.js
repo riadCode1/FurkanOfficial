@@ -103,10 +103,36 @@ const GlobalProvider = memo(function GlobalProvider({ children }) {
   const [color2, setColor2] = useState(0);
   const [loading, setLoading] = useState(false);
   const [currentLocation, setCurrentLocation] = useState(null);
+  const currentLocationHasChanged = useRef(false);
   const shuffleOrder = useRef([]);
   const shuffleHistory = useRef([]);
   const shuffleHistoryIndex = useRef(-1);
   const isNavigating = useRef(false);
+
+  const persistCurrentLocation = useCallback((location) => {
+    currentLocationHasChanged.current = true;
+    setCurrentLocation(location);
+    const storageTask = location
+      ? AsyncStorage.setItem("currentLocation", JSON.stringify(location))
+      : AsyncStorage.removeItem("currentLocation");
+    storageTask.catch((error) => console.warn("Could not save the current location:", error));
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    AsyncStorage.getItem("currentLocation")
+      .then((value) => {
+        if (!isMounted || currentLocationHasChanged.current || !value) return;
+        const savedLocation = JSON.parse(value);
+        const hasCoordinates = Number.isFinite(Number(savedLocation?.latitude))
+          && Number.isFinite(Number(savedLocation?.longitude));
+        const hasAddress = Boolean(savedLocation?.city && savedLocation?.country);
+        if (hasCoordinates || hasAddress) setCurrentLocation(savedLocation);
+      })
+      .catch((error) => console.warn("Could not restore the saved location:", error));
+
+    return () => { isMounted = false; };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -896,7 +922,7 @@ const GlobalProvider = memo(function GlobalProvider({ children }) {
     track,
     setTrack,
     currentLocation,
-    setCurrentLocation,
+    setCurrentLocation: persistCurrentLocation,
   }), [
     reciter, reciterSaved, currentTrackId, reciterAR, idReader,
     idReciterSaved, languages, changeLanguage, chapterId, chapterSaved, modalVisible, arabicCH,
@@ -904,7 +930,7 @@ const GlobalProvider = memo(function GlobalProvider({ children }) {
     addItemToUserPlaylist, removeItemFromUserPlaylist, removeUserPlaylist,
     IDchapter, shuffle, setShuffleMode, repeatTrack, toggleRepeat, sleepTimerEndAt, setSleepTimer, togglePlayback, currentTrack,
     tracks, currentTrackIndex, playTrack, playRuqyaAudio, playNext, playPrevious, setTrackList,
-    isPlaying, isRuqya, color, color2, loading, track, currentLocation,
+    isPlaying, isRuqya, color, color2, loading, track, currentLocation, persistCurrentLocation,
   ]);
 
   return (

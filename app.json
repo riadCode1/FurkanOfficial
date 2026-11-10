@@ -2,7 +2,7 @@
   "expo": {
     "name": "Furkan",
     "slug": "Furkan",
-    "version": "2.5.5",
+    "version": "2.6.7",
     "notification": {
       "icon": "./assets/images/icon.png",
       "color": "#000000"
@@ -32,8 +32,6 @@
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "FOREGROUND_SERVICE",
-        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -43,7 +41,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.riadp1.Quran",
-      "runtimeVersion": "2.5.5"
+      "runtimeVersion": "2.6.7"
     },
     "web": {
       "bundler": "metro",
@@ -82,7 +80,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone."
+          "microphonePermission": false
         }
       ],
       "expo-font",
@@ -141,4 +139,3 @@
     }
   }
 }
-

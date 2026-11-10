@@ -10,6 +10,11 @@ export const images = {
   reciterPlaceholder: require("../assets/images/no-qari.png"),
   moodHero: require("../assets/images/bgHear.png"),
   ramadanMoodHero: require("../assets/images/ramadan-palette-hero.png"),
+  prayerTimesBackgrounds: {
+    forest: require("../assets/images/prayer-times-forest.png"),
+    ocean: require("../assets/images/prayer-times-ocean.png"),
+    plum: require("../assets/images/prayer-times-plum.png"),
+  },
   homeHero: {
     uri: "https://images.unsplash.com/photo-1767380803401-86517c7402ae?auto=format&fit=crop&fm=jpg&q=80&w=1400",
   },

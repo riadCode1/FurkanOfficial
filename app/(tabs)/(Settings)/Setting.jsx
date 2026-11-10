@@ -250,17 +250,13 @@ export default function Setting() {
           </View>
          <Pressable
             accessibilityRole="button"
+            accessibilityLabel={languages ? "تبرع" : "Make a donation"}
             onPress={openDonatePage}
             className="mt-[18px] min-h-12 flex-row items-center justify-center rounded-2xl"
-            style={({ pressed }) => ({
-              backgroundColor: pressed
-                ? AudioColors.accentPressed
-                : AudioColors.accent,
-              borderCurve: "continuous",
-            })}
+            style={{ backgroundColor:AudioColors.accentPressed }}
           >
             <MaterialIcons name="favorite" size={19} color={AudioColors.background} />
-            <Text className="ml-2 text-base font-bold text-background">
+            <Text className="ml-2 text-base font-bold" style={{ color: AudioColors.background }}>
               {languages ? "تبرع" : "Make a donation"}
             </Text>
             <MaterialIcons
@@ -480,6 +476,17 @@ export default function Setting() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   scrollContent: { paddingHorizontal: 18, paddingBottom: 180 },
+  donateButton: {
+    minHeight: 52,
+    paddingHorizontal: 16,
+    backgroundColor: "red",
+    borderWidth: 1,
+    borderCurve: "continuous",
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
   externalIcon: { marginStart: 8 },
   modalOverlay: {
     flex: 1,

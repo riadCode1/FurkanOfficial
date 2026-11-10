@@ -81,6 +81,12 @@ export default function RootLayout() {
     });
   }, []);
 
+  const openPlayStoreListing = useCallback(async () => {
+    await Linking.openURL(
+      "https://play.google.com/store/apps/details?id=com.riadp1.Quran"
+    );
+  }, []);
+
   const dismissStoreUpdate = useCallback(() => {
     setStoreUpdateVersion(null);
   }, []);
@@ -179,6 +185,7 @@ export default function RootLayout() {
             <ReleaseNotesModal
               storeVersion={canShowStoreUpdate ? storeUpdateVersion : null}
               onUpdate={startStoreUpdate}
+              onOpenStore={openPlayStoreListing}
               onDismiss={dismissStoreUpdate}
             />
             </ScrollToTopProvider>

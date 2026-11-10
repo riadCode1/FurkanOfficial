@@ -46,7 +46,7 @@ const uniqueById = (items) => {
 };
 
 const SmartHifz = () => {
-  const { languages, checked, idReader, playTrack, repeatTrack } = useGlobalContext();
+  const { languages, checked, idReader, playTrack, repeatTrack, themePalette } = useGlobalContext();
   const chaptersCacheKey = checked === "fr" ? `${CHAPTERS_CACHE_KEY}.fr` : CHAPTERS_CACHE_KEY;
   const requestIdRef = useRef(0);
   const [chapters, setChapters] = useState([]);
@@ -338,7 +338,6 @@ const SmartHifz = () => {
     .sort((first, second) => first[1].nextReviewAt - second[1].nextReviewAt), [verseProgress]);
   const stats = useMemo(() => getHifzStats(verseProgress, chapters), [chapters, verseProgress]);
   const todayKey = getLocalDateKey();
-  const todayActivity = activity[todayKey] || {};
   useFocusEffect(useCallback(() => {
     if (!isHydrated || chapters.length === 0) return undefined;
     let active = true;
@@ -563,7 +562,17 @@ const SmartHifz = () => {
   };
 
   const playVerse = async (verse) => {
-    const audioUrl = verse.audio?.url;
+    let audioUrl = verse.audio?.url;
+    if (!audioUrl && selectedReciter) {
+      const page = Math.floor((Number(verse.verse_number) - 1) / VERSES_PER_PAGE) + 1;
+      const response = await fetchVersesByChapter(selectedSurahId, {
+        page,
+        per_page: VERSES_PER_PAGE,
+        audio: selectedReciter.id,
+      });
+      audioUrl = response?.verses?.find((item) => item.verse_key === verse.verse_key)?.audio?.url;
+    }
+
     if (!audioUrl || !selectedReciter) {
       Alert.alert(languages ? "صوت الآية غير متاح" : "Verse audio unavailable", languages ? "يمكنك قراءة الآية، لكن لا يتوفر صوت منفصل لها." : "You can read this verse, but separate verse audio is unavailable.");
       return;
@@ -588,6 +597,11 @@ const SmartHifz = () => {
     almost: languages ? "قريب من الحفظ" : "Almost memorized",
     memorized: languages ? "حفظتها" : "Memorized",
   }[status] || (languages ? "لم تقيّم" : "Not rated"));
+  const isVerseSelection = selectionType === "startVerse" || selectionType === "endVerse";
+  const verseCount = Number(selectedSurah?.verses_count) || 0;
+  const selectableVerses = isVerseSelection
+    ? Array.from({ length: verseCount }, (_, index) => index + 1)
+    : [];
   const closeSelectionModal = () => {
     setSelectionType(null);
     setChapterSearchQuery("");
@@ -595,14 +609,27 @@ const SmartHifz = () => {
 
   const renderSelectionItem = ({ item }) => {
     const isSurah = selectionType === "surah";
-    const label = isSurah
-      ? `${String(item.id).padStart(3, "0")}  ${getChapterName(item)}`
-      : item.reciter_name;
+    const label = isVerseSelection
+      ? String(item)
+      : isSurah
+        ? `${String(item.id).padStart(3, "0")}  ${getChapterName(item)}`
+        : item.reciter_name;
+    const isSelected = isVerseSelection
+      ? Number(item) === Number(selectionType === "startVerse" ? startVerse : endVerse)
+      : Number(item.id) === Number(isSurah ? selectedSurahId : selectedReciterId);
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
         onPress={() => {
           if (isSurah) selectSurah(item);
+          else if (selectionType === "startVerse") {
+            setStartVerse(String(item));
+            closeSelectionModal();
+          } else if (selectionType === "endVerse") {
+            setEndVerse(String(item));
+            closeSelectionModal();
+          }
           else {
             setSelectedReciterId(Number(item.id));
             closeSelectionModal();
@@ -611,7 +638,7 @@ const SmartHifz = () => {
         className="min-h-12 flex-row items-center justify-between border-b border-[rgba(255,255,255,0.08)] px-4"
       >
         <Text className="flex-1 text-sm text-primary">{label}</Text>
-        {Number(item.id) === Number(isSurah ? selectedSurahId : selectedReciterId) && (
+        {isSelected && (
           <MaterialIcons name="check" size={20} color={AudioColors.accent} />
         )}
       </Pressable>
@@ -620,86 +647,41 @@ const SmartHifz = () => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: AudioColors.background }} edges={["top"]}>
-      <StatusBar style="light" />
-      <Goback  />
+      <StatusBar style={themePalette === "plum" ? "dark" : "light"} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 170, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row justify-between items-center gap-3">
-          <View className=' w-10 h-10'  />
-          <View className="">
+        <View className="flex-row items-center gap-3">
+          <Goback inline />
+          <View className="min-w-0 flex-1 gap-1">
             <Text className="text-[22px] font-bold text-primary">{languages ? "حفظ القرآن" : "Smart Hifz"}</Text>
-            <Text className="mt-0.5 text-xs text-secondary">
-              {languages ? "احفظ الآيات وراجعها" : "Memorize and revise Quran verses."}
+            <Text className="text-sm text-secondary">
+              {languages ? "احفظ آيات جديدة وراجع ما حفظته" : "Learn new verses and review what you know."}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={languages ? "عرض التقدم والإنجازات" : "View progress and achievements"}
-            onPress={() => router.push("/(tabs)/(Home)/smart-hifz-progress")}
-            className="h-10 w-10 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"
-          >
-            <MaterialIcons name="insights" size={25} color={AudioColors.accent} />
-            
-          </Pressable>
-          
-         
         </View>
-
         <View className="rounded-[22px] border border-theme-border bg-surface p-4">
-          <Text className="mb-3 text-sm font-bold text-primary">{languages ? "رحلتك في الحفظ" : "Your memorization journey"}</Text>
-          <View className="flex-row flex-wrap gap-2">
-            {[
-              [String(stats.memorizedCount), languages ? "آياتٌ حُفِظَت" : "Ayat memorized", "menu-book"],
-              [String(stats.completedSurahs), languages ? "السور المُنجَزة" : "Surahs completed", "check-circle"],
-              [String(stats.learningCount), languages ? "الآيات المُتعلَّمة" : "Being learned", "school"],
-              [String(stats.dueCount), languages ? "المراجعات المستحقة" : "Due for review", "event-repeat"],
-            ].map(([value, label, icon]) => (
-              <View key={label} className="min-h-[74px] flex-1 basis-[45%] rounded-2xl bg-background p-3">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xl font-bold text-accent">{value}</Text>
-                  <MaterialIcons name={icon} size={18} color={AudioColors.accent} />
-                </View>
-                <Text className="mt-1 text-[11px] text-secondary">{label}</Text>
-              </View>
-            ))}
+          <View className="mb-3 flex-row items-center justify-between">
+            <Text className="text-sm font-bold text-primary">{languages ? "تقدمك" : "Your progress"}</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/(Home)/smart-hifz-progress")} className="min-h-9 flex-row items-center gap-1 rounded-full bg-elevated px-3">
+              <Text className="text-xs font-semibold text-primary">{languages ? "عرض الكل" : "See details"}</Text>
+              <MaterialIcons name="chevron-right" size={17} color={AudioColors.secondaryText} />
+            </Pressable>
           </View>
-          <View className="mt-3 rounded-xl bg-background p-3">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-xs font-semibold text-primary">{languages ? "هدف اليوم" : "Today's goal"}</Text>
-              <View className="flex-row items-center gap-2">
-                <Pressable accessibilityRole="button" accessibilityLabel="Decrease daily goal" onPress={() => setDailyGoal((goal) => ({ ...goal, newAyat: Math.max(0, Number(goal.newAyat) - 1) }))} className="h-8 w-8 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="remove" size={16} color="white" /></Pressable>
-                <Text className="text-sm font-bold text-primary">{todayActivity.newAyatMemorized || 0}/{dailyGoal.newAyat}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Increase daily goal" onPress={() => setDailyGoal((goal) => ({ ...goal, newAyat: Number(goal.newAyat) + 1 }))} className="h-8 w-8 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="add" size={16} color="white" /></Pressable>
-              </View>
+          <View className="flex-row gap-3">
+            <View className="flex-1 rounded-2xl bg-background p-3">
+              <Text className="text-xl font-bold text-accent">{stats.memorizedCount}</Text>
+              <Text className="mt-1 text-xs text-secondary">{languages ? "آيات محفوظة" : "Verses memorized"}</Text>
             </View>
-            <View className="mt-2 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.1)]">
-              <View style={{ width: `${dailyGoal.newAyat === 0 ? 100 : Math.min(100, (Number(todayActivity.newAyatMemorized || 0) / Number(dailyGoal.newAyat)) * 100)}%`, height: "100%", backgroundColor: AudioColors.accent }} />
-            </View>
-            <View className="mt-2 flex-row items-center justify-between">
-              <Text className="text-[11px] text-secondary">{languages ? `مراجعات ناجحة: ${todayActivity.successfulRevisions || 0}/${dailyGoal.revisions}` : `Successful revisions: ${todayActivity.successfulRevisions || 0}/${dailyGoal.revisions}`}</Text>
-              <View className="flex-row gap-1">
-                <Pressable accessibilityRole="button" accessibilityLabel="Decrease revision goal" onPress={() => setDailyGoal((goal) => ({ ...goal, revisions: Math.max(0, Number(goal.revisions) - 1) }))} className="h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="remove" size={14} color="white" /></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Increase revision goal" onPress={() => setDailyGoal((goal) => ({ ...goal, revisions: Number(goal.revisions) + 1 }))} className="h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="add" size={14} color="white" /></Pressable>
-              </View>
-            </View>
-            <View className="mt-1.5 h-1 overflow-hidden rounded-full bg-[rgba(255,255,255,0.1)]"><View style={{ width: `${dailyGoal.revisions === 0 ? 100 : Math.min(100, (Number(todayActivity.successfulRevisions || 0) / Number(dailyGoal.revisions)) * 100)}%`, height: "100%", backgroundColor: AudioColors.accent }} /></View>
-            <View className="mt-2 flex-row items-center justify-between">
-              <Text className="text-[11px] text-secondary">{languages ? `جلسات اليوم: ${todayActivity.completedSessions || 0}/${dailyGoal.sessions}` : `Sessions today: ${todayActivity.completedSessions || 0}/${dailyGoal.sessions}`}</Text>
-              <View className="flex-row gap-1">
-                <Pressable accessibilityRole="button" accessibilityLabel="Decrease session goal" onPress={() => setDailyGoal((goal) => ({ ...goal, sessions: Math.max(0, Number(goal.sessions) - 1) }))} className="h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="remove" size={14} color="white" /></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Increase session goal" onPress={() => setDailyGoal((goal) => ({ ...goal, sessions: Number(goal.sessions) + 1 }))} className="h-7 w-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.08)]"><MaterialIcons name="add" size={14} color="white" /></Pressable>
-              </View>
+            <View className="flex-1 rounded-2xl bg-background p-3">
+              <Text className="text-xl font-bold text-accent">{dueVerses.length}</Text>
+              <Text className="mt-1 text-xs text-secondary">{languages ? "للمراجعة" : "Due to review"}</Text>
             </View>
           </View>
-          <Text className="mt-2 text-[11px] text-secondary">
-            {Object.keys(activity).length ? Object.values(activity).reduce((total, day) => total + (Number(day.completedSessions) || 0), 0) : 0} {languages ? "جلسات مكتملة" : "completed sessions"} · {Object.keys(unlockedAchievements).length} {languages ? "إنجازات" : "achievements"}
-          </Text>
         </View>
-
         <View className="rounded-[22px] border border-theme-border bg-surface p-4">
-          <Text className="mb-3 text-sm font-bold text-primary">{languages ? "جلسة الحفظ" : "Practice setup"}</Text>
+          <Text className="mb-3 text-sm font-bold text-primary">{languages ? "جلسة الحفظ" : "Choose what to practice"}</Text>
           {isLoadingChapters && chapters.length === 0 ? (
             <View className="min-h-20 flex-row items-center justify-center gap-3">
               <ActivityIndicator color={AudioColors.accent} />
@@ -756,30 +738,40 @@ const SmartHifz = () => {
               <View className="flex-row items-center gap-3">
                 <View className="flex-1">
                   <Text className="mb-1 text-xs text-secondary">{languages ? "من آية" : "From verse"}</Text>
-                  <TextInput
+                  <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel={languages ? "من آية" : "Start verse"}
-                    keyboardType="number-pad"
-                    value={startVerse}
-                    onChangeText={setStartVerse}
-                    style={{ minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: AudioColors.background, color: AudioColors.text, textAlign: languages ? "right" : "left", writingDirection: languages ? "rtl" : "ltr", borderWidth: 1, borderColor: AudioColors.separator }}
-                  />
+                    accessibilityHint={languages ? `اختر من 1 إلى ${verseCount}` : `Choose a verse from 1 to ${verseCount}`}
+                    onPress={() => setSelectionType("startVerse")}
+                    className="min-h-[46px] flex-row items-center justify-between rounded-xl border border-theme-border bg-background px-3"
+                  >
+                    <Text className="text-sm text-primary">{startVerse}</Text>
+                    <MaterialIcons name="expand-more" size={22} color={AudioColors.secondaryText} />
+                  </Pressable>
                 </View>
                 <View className="flex-1">
                   <Text className="mb-1 text-xs text-secondary">{languages ? "إلى آية" : "To verse"}</Text>
-                  <TextInput
+                  <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel={languages ? "إلى آية" : "End verse"}
-                    keyboardType="number-pad"
-                    value={endVerse}
-                    onChangeText={setEndVerse}
-                    style={{ minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: AudioColors.background, color: AudioColors.text, textAlign: languages ? "right" : "left", writingDirection: languages ? "rtl" : "ltr", borderWidth: 1, borderColor: AudioColors.separator }}
-                  />
+                    accessibilityHint={languages ? `اختر من 1 إلى ${verseCount}` : `Choose a verse from 1 to ${verseCount}`}
+                    onPress={() => setSelectionType("endVerse")}
+                    className="min-h-[46px] flex-row items-center justify-between rounded-xl border border-theme-border bg-background px-3"
+                  >
+                    <Text className="text-sm text-primary">{endVerse}</Text>
+                    <MaterialIcons name="expand-more" size={22} color={AudioColors.secondaryText} />
+                  </Pressable>
                 </View>
               </View>
 
+              <Text className="-mb-2 text-xs font-medium text-secondary">
+                {languages ? "القارئ" : "Reciter"}
+              </Text>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={languages ? "اختيار القارئ" : "Choose reciter"}
                 onPress={() => setSelectionType("reciter")}
-                className="min-h-11 flex-row items-center justify-between rounded-xl bg-[rgba(255,255,255,0.05)] px-3"
+                className="min-h-11 flex-row items-center justify-between rounded-xl border border-theme-border bg-background px-3"
               >
                 <Text numberOfLines={1} className="flex-1 text-sm text-secondary">
                   {selectedReciter?.reciter_name || (languages ? "اختر قارئًا" : "Select a reciter")}
@@ -793,9 +785,9 @@ const SmartHifz = () => {
                   onPress={() => setMemorizationMode((current) => !current)}
                   className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl ${memorizationMode ? "bg-elevated" : "bg-[rgba(255,255,255,0.06)]"}`}
                 >
-                  <MaterialIcons name={memorizationMode ? "visibility-off" : "visibility"} size={18} color={AudioColors.accent} />
+                  <MaterialIcons name={memorizationMode ? "visibility" : "visibility-off"} size={18} color={AudioColors.accent} />
                   <Text className="text-xs font-semibold text-primary">
-                    {memorizationMode ? (languages ? "إخفاء الآيات" : "Hide verses") : (languages ? "إظهار الآيات" : "Show verses")}
+                    {memorizationMode ? (languages ? "إظهار الآيات" : "Show verses") : (languages ? "إخفاء الآيات" : "Hide verses")}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -815,10 +807,9 @@ const SmartHifz = () => {
                   accessibilityRole="button"
                   disabled={isLoadingVerses}
                   onPress={() => void loadVerseRange(selectedSurahId, Number(startVerse), Number(endVerse), selectedReciterId)}
-                  className="min-h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-accent"
+                  className=" flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-accent"
                 >
-                  {isLoadingVerses ? <ActivityIndicator size="small" color="#171612" /> : <MaterialIcons name="menu-book" size={19} color="#171612" />}
-                  <Text className="font-bold text-background">{languages ? "تحميل الآيات" : "Load verses"}</Text>
+                  {isLoadingVerses ? <ActivityIndicator size="small" color="#171612" /> :  <Text className="font-bold text-background">{languages ? "تحميل الآيات" : "Start practice"}</Text>}
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={completeSession} className="min-h-12 flex-row items-center justify-center gap-2 rounded-xl bg-elevated px-3">
                   <MaterialIcons name="check-circle" size={18} color={AudioColors.accent} />
@@ -855,7 +846,7 @@ const SmartHifz = () => {
         </View>
 
         {verses.map((verse) => {
-          const isRevealed = !memorizationMode || revealedVerses[verse.verse_key];
+          const isRevealed = revealedVerses[verse.verse_key] ?? !memorizationMode;
           const status = verseProgress[verse.verse_key]?.status;
           const transliteration = verse.translations
             ?.find((translation) => Number(translation.resource_id) === 57)
@@ -873,28 +864,32 @@ const SmartHifz = () => {
                   ) : null}
                 </View>
                 <View className="flex-row items-center gap-2">
-                  {verse.audio?.url ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={`${languages ? "استمع إلى الآية" : "Play verse"} ${verse.verse_number}`} onPress={() => void playVerse(verse)} className="h-9 w-9 items-center justify-center rounded-full bg-elevated">
-                      <MaterialIcons name={activeVerseKey === verse.verse_key ? "repeat-one" : "play-arrow"} size={21} color={AudioColors.accent} />
-                    </Pressable>
-                  ) : null}
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${languages ? "استمع إلى الآية" : "Play verse"} ${verse.verse_number}`} onPress={() => void playVerse(verse)} className="h-9 w-9 items-center justify-center rounded-full bg-elevated">
+                    <MaterialIcons name={activeVerseKey === verse.verse_key ? "repeat-one" : "play-arrow"} size={21} color={AudioColors.accent} />
+                  </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={isRevealed ? (languages ? "إخفاء الآية" : "Hide verse") : (languages ? "إظهار الآية" : "Reveal verse")}
-                    onPress={() => setRevealedVerses((previous) => ({ ...previous, [verse.verse_key]: !previous[verse.verse_key] }))}
+                    onPress={() => setRevealedVerses((previous) => ({ ...previous, [verse.verse_key]: !isRevealed }))}
                     className="h-9 w-9 items-center justify-center rounded-full bg-elevated"
                   >
                     <MaterialIcons name={isRevealed ? "visibility-off" : "visibility"} size={19} color={AudioColors.secondaryText} />
                   </Pressable>
                 </View>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={languages ? "ملاحظة الآية" : "Verse note"} onPress={() => openNoteEditor(selectedSurahId, verse.verse_number)} className="mt-3 min-h-9 flex-row items-center gap-2 self-start rounded-xl bg-elevated px-3">
+              <Pressable accessibilityRole="button" accessibilityLabel={languages ? "ملاحظة الآية" : "Verse note"} onPress={() => openNoteEditor(selectedSurahId, verse.verse_number)} className="mt-3 mb-3 min-h-9 flex-row items-center gap-2 self-start rounded-xl bg-elevated px-3">
                 <MaterialIcons name="note-alt" size={17} color={AudioColors.accent} />
                 <Text className="text-xs font-semibold text-primary">{languages ? "ملاحظة الآية" : "Verse note"}</Text>
               </Pressable>
               {isRevealed ? (
                 <>
-                  <Text className="text-right text-[23px] leading-[42px] text-primary" selectable>{verse.text_uthmani}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${languages ? "إخفاء الآية" : "Hide verse"} ${verse.verse_number}`}
+                    onPress={() => setRevealedVerses((previous) => ({ ...previous, [verse.verse_key]: false }))}
+                  >
+                    <Text className="text-right text-[23px] leading-[42px] text-primary" selectable>{verse.text_uthmani}</Text>
+                 
                   {transliteration ? (
                     <View className="mt-2">
                       <Text className="text-xs font-semibold uppercase tracking-wide text-accent">
@@ -902,10 +897,12 @@ const SmartHifz = () => {
                       </Text>
                       <Text className="mt-1 text-base leading-7 text-secondary" selectable>{transliteration}</Text>
                     </View>
+                    
                   ) : null}
+                   </Pressable>
                 </>
               ) : (
-                <Pressable accessibilityRole="button" onPress={() => setRevealedVerses((previous) => ({ ...previous, [verse.verse_key]: true }))} className="min-h-[92px] items-center justify-center rounded-xl bg-elevated">
+                <Pressable accessibilityRole="button" accessibilityLabel={`${languages ? "إظهار الآية" : "Reveal verse"} ${verse.verse_number}`} onPress={() => setRevealedVerses((previous) => ({ ...previous, [verse.verse_key]: true }))} className="min-h-[92px] items-center justify-center rounded-xl bg-elevated">
                   <MaterialIcons name="visibility" size={22} color={AudioColors.accent} />
                   <Text className="mt-1 text-xs text-secondary">{languages ? "اضغط لإظهار الآية" : "Tap to reveal verse"}</Text>
                 </Pressable>
@@ -941,7 +938,9 @@ const SmartHifz = () => {
               <Text className="text-base font-bold text-primary">
                 {selectionType === "surah"
                   ? (languages ? "اختر سورة" : "Choose a Surah")
-                  : (languages ? "اختر قارئًا" : "Choose a reciter")}
+                  : isVerseSelection
+                    ? (languages ? `اختر آية (1-${verseCount})` : `Choose a verse (1–${verseCount})`)
+                    : (languages ? "اختر قارئًا" : "Choose a reciter")}
               </Text>
               <Pressable accessibilityRole="button" onPress={closeSelectionModal} className="h-9 w-9 items-center justify-center rounded-full bg-elevated">
                 <MaterialIcons name="close" size={20} color={AudioColors.text} />
@@ -979,8 +978,9 @@ const SmartHifz = () => {
               </View>
             ) : null}
             <FlatList
-              data={selectionType === "surah" ? filteredChapters : reciters}
-              keyExtractor={(item) => String(item.id)}
+              data={selectionType === "surah" ? filteredChapters : isVerseSelection ? selectableVerses : reciters}
+              style={selectionType !== "surah" ? { borderTopWidth: 1, borderTopColor: AudioColors.separator } : undefined}
+              keyExtractor={(item) => String(isVerseSelection ? item : item.id)}
               renderItem={renderSelectionItem}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 12 }}

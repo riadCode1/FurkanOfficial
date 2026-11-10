@@ -77,6 +77,7 @@ export const themePalettes = {
     plum: {
         name: "Rose & Blush",
         description: "Light rose and blush tones",
+        gradientColors: ["#D889A5", "#B83F68", "#8F3D5C"],
         colors: {
             text: "#402731",
             textGray: "#755B65",

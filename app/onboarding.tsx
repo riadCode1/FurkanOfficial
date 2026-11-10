@@ -150,6 +150,13 @@ export default function OnboardingScreen() {
     setPermissionLoading(true);
     setError("");
     try {
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("default", {
+          name: "General reminders",
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
+      }
+
       const existing = await Notifications.getPermissionsAsync();
       if (!existing.canAskAgain && !existing.granted) {
         await Linking.openSettings();
@@ -363,6 +370,18 @@ export default function OnboardingScreen() {
             {isArabic ? `الخطوة ${step + 1} من 5` : `STEP ${step + 1} OF 5`}
           </Text>
         </View>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 1, max: 5, now: step + 1 }}
+          style={styles.stepProgressTrack}
+        >
+          <View
+            style={[
+              styles.stepProgressFill,
+              { width: `${((step + 1) / 5) * 100}%` },
+            ]}
+          />
+        </View>
 
         <KeyboardAvoidingView
           style={styles.content}
@@ -376,15 +395,15 @@ export default function OnboardingScreen() {
           >
             {step === 0 ? (
               <>
-                <Text style={styles.eyebrow}>
+                <Text style={[styles.eyebrow, isArabic && styles.textRight]}>
                   {isArabic ? "أهلاً بك في الفرقان" : "WELCOME TO FURKAN"}
                 </Text>
-                <Text style={styles.title}>
+                <Text style={[styles.title, isArabic && styles.textRight]}>
                   {isArabic
                     ? "رفيقك في رحلتك مع القرآن"
                     : "Your companion for a closer Quran journey"}
                 </Text>
-                <Text style={styles.description}>
+                <Text style={[styles.description, isArabic && styles.textRight]}>
                   {isArabic
                     ? "استمع إلى قرائك المفضلين، وتصفّح السور، وتابع مواقيت الصلاة والأذكار في مكان واحد."
                     : "Listen to your favorite reciters, explore every Surah, and keep prayer times and daily remembrance close."}
@@ -399,6 +418,17 @@ export default function OnboardingScreen() {
                         ? "سور وقراء تختارهم"
                         : "Surahs and reciters you choose"
                     }
+                    isArabic={isArabic}
+                  />
+                  <IntroFeature
+                    icon="school"
+                    title={isArabic ? "حفظ ذكي للقرآن" : "Smart Hifz"}
+                    detail={
+                      isArabic
+                        ? "احفظ الآيات وراجع تقدمك"
+                        : "Memorize verses and track your progress"
+                    }
+                    isArabic={isArabic}
                   />
                   <IntroFeature
                     icon="access-time"
@@ -408,6 +438,7 @@ export default function OnboardingScreen() {
                         ? "مواقيت محلية واتجاه القبلة"
                         : "Local times and Qibla direction"
                     }
+                    isArabic={isArabic}
                   />
                   <IntroFeature
                     icon="favorite-border"
@@ -419,6 +450,7 @@ export default function OnboardingScreen() {
                         ? "أذكار الصباح والمساء"
                         : "Morning and evening adhkar"
                     }
+                    isArabic={isArabic}
                   />
                 </View>
 
@@ -455,7 +487,12 @@ export default function OnboardingScreen() {
                           pressed && styles.pressed,
                         ]}
                       >
-                        <View style={styles.languageCopy}>
+                        <View
+                          style={[
+                            styles.languageCopy,
+                            isArabic && styles.rowReverse,
+                          ]}
+                        >
                           <View
                             style={[
                               styles.languageIcon,
@@ -476,24 +513,26 @@ export default function OnboardingScreen() {
                               />
                             )}
                           </View>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.languageName,
-                              language.value === "ar" && styles.textRight,
-                            ]}
-                          >
-                            {language.label}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.languageDetail,
-                              language.value === "ar" && styles.textRight,
-                            ]}
-                          >
-                            {language.subtitle}
-                          </Text>
+                          <View style={styles.languageTextGroup}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.languageName,
+                                language.value === "ar" && styles.textRight,
+                              ]}
+                            >
+                              {language.label}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.languageDetail,
+                                language.value === "ar" && styles.textRight,
+                              ]}
+                            >
+                              {language.subtitle}
+                            </Text>
+                          </View>
 
                           <View
                             style={[
@@ -969,22 +1008,24 @@ type PermissionStepProps = {
 };
 
 function IntroFeature({
+  isArabic,
   icon,
   title,
   detail,
 }: {
+  isArabic: boolean;
   icon: keyof typeof MaterialIcons.glyphMap;
   title: string;
   detail: string;
 }) {
   return (
-    <View style={styles.introFeature}>
+    <View style={[styles.introFeature, isArabic && styles.rowReverse]}>
       <View style={styles.introFeatureIcon}>
         <MaterialIcons name={icon} size={18} color={Colors.blue} />
       </View>
       <View style={styles.introFeatureCopy}>
-        <Text style={styles.introFeatureTitle}>{title}</Text>
-        <Text style={styles.introFeatureDetail}>{detail}</Text>
+        <Text style={[styles.introFeatureTitle, isArabic && styles.textRight]}>{title}</Text>
+        <Text style={[styles.introFeatureDetail, isArabic && styles.textRight]}>{detail}</Text>
       </View>
     </View>
   );
@@ -1020,32 +1061,20 @@ function PreferenceRow({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.preferenceCopy}>
-        <View
-          style={[styles.preferenceTitleRow, isArabic && styles.rowReverse]}
-        >
-         
-          <View className=" flex gap-5 my-4 flex-row items-center justify-between">
-             <View style={styles.preferenceIcon}>
-            <MaterialIcons name={icon} size={20} color={Colors.blue} />
-          </View>
-          <View>
-             <Text numberOfLines={1} style={styles.preferenceTitle}>
+      <View style={[styles.preferenceTitleRow, isArabic && styles.rowReverse]}>
+        <View style={styles.preferenceIcon}>
+          <MaterialIcons name={icon} size={20} color={Colors.blue} />
+        </View>
+        <View style={styles.preferenceTextGroup}>
+          <Text numberOfLines={1} style={[styles.preferenceTitle, isArabic && styles.textRight]}>
             {title}
           </Text>
-
-          <Text numberOfLines={1} style={styles.preferenceDetail}>
+          <Text numberOfLines={1} style={[styles.preferenceDetail, isArabic && styles.textRight]}>
             {detail}
           </Text>
-          </View>
-           
-          </View>
-          
-         
-
-          <View style={[styles.switchTrack, value && styles.switchTrackOn]}>
-            <View style={[styles.switchThumb, value && styles.switchThumbOn]} />
-          </View>
+        </View>
+        <View style={[styles.switchTrack, value && styles.switchTrackOn]}>
+          <View style={[styles.switchThumb, value && styles.switchThumbOn]} />
         </View>
       </View>
     </Pressable>
@@ -1111,171 +1140,203 @@ function PermissionStep({
 }
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: "#0B1511" },
-  safeArea: { flex: 1, paddingHorizontal: 24 },
+  background: { flex: 1, backgroundColor: "#09130F" },
+  safeArea: { flex: 1, paddingHorizontal: 22 },
   topBar: {
     position: "relative",
-    minHeight: 54,
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 8,
   },
   backButton: {
     position: "absolute",
     left: 0,
     zIndex: 1,
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 20,
-    backgroundColor: "#16231B",
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "#14221A",
   },
   backButtonArabic: { left: undefined, right: 0 },
   rowReverse: { flexDirection: "row-reverse" },
-  logo: { width: 72, height: 44 },
+  logo: { width: 76, height: 46 },
   stepLabel: {
     position: "absolute",
     right: 0,
-    color: "#8B8B8B",
-    fontSize: 10,
+    overflow: "hidden",
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "#14221A",
+    color: "#B7C2B8",
+    fontSize: 9,
     fontWeight: "700",
-    letterSpacing: 0.8,
+    letterSpacing: 1,
   },
   stepLabelArabic: { right: undefined, left: 0 },
-  content: { flex: 1, position: "relative" },
-  stepContent: { flex: 1, marginTop: 24 },
-  stepContentContainer: { flexGrow: 1, paddingBottom: 140 },
-  eyebrow: {
-    color: "#D6B36A",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 2,
-    marginBottom: 6,
+  stepProgressTrack: {
+    height: 4,
+    overflow: "hidden",
+    marginHorizontal: 2,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
-  title: { color: "#F4F1E8", fontSize: 25, fontWeight: "800", lineHeight: 31 },
-  description: { color: "#B9C4B8", fontSize: 14, lineHeight: 20, marginTop: 7 },
+  stepProgressFill: {
+    height: "100%",
+    borderRadius: 2,
+    backgroundColor: Colors.blue,
+  },
+  content: { flex: 1, position: "relative" },
+  stepContent: { flex: 1, marginTop: 14 },
+  stepContentContainer: { flexGrow: 1, paddingBottom: 156 },
+  eyebrow: {
+    color: Colors.blue,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.8,
+    marginBottom: 9,
+  },
+  title: {
+    color: "#F4F7F1",
+    fontSize: 29,
+    fontWeight: "800",
+    lineHeight: 36,
+    letterSpacing: -0.5,
+  },
+  description: {
+    color: "#A8B5AA",
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 10,
+  },
   availableLanguagesHeading: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 22,
-    marginBottom: 10,
+    marginTop: 24,
+    marginBottom: 11,
   },
   availableLanguagesTitle: {
-    color: "#F4F1E8",
-    fontSize: 15,
+    color: "#F1F4EF",
+    fontSize: 14,
     fontWeight: "700",
   },
   availableLanguagesCount: {
-    color: "#B9C4B8",
-    fontSize: 12,
+    color: "#87968A",
+    fontSize: 11,
     fontWeight: "600",
   },
   languageOptions: {
-    justifyContent: "space-between",
-    marginVertical: 12,
-    alignItems: "flex-start",
-    gap: 12,
+    gap: 9,
+    marginBottom: 12,
   },
   languageOption: {
-    flex: 1,
-    minHeight: 88,
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
-    justifyContent: "center",
+    gap: 13,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(24,24,24,0.92)",
-    overflow: "visible",
+    borderColor: "rgba(255,255,255,0.09)",
+    backgroundColor: "#111D16",
   },
   languageOptionSelected: {
     borderColor: Colors.blue,
-    backgroundColor: "#283629",
+    backgroundColor: "#17271D",
   },
   languageOptionArabic: { flexDirection: "row-reverse" },
   languageIcon: {
-    width: 54,
-    height: 54,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.07)",
+    borderRadius: 15,
+    backgroundColor: "rgba(255,255,255,0.06)",
   },
   languageIconSelected: { backgroundColor: Colors.blue },
   languageCopy: {
+    flex: 1,
     flexDirection: "row",
-    textAlign: "center",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: 12,
-    width: "100%",
+    minWidth: 0,
+  },
+  languageTextGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
   },
   languageName: {
-    alignSelf: "stretch",
-    color: "#F4F1E8",
-    fontSize: 19,
+    color: "#F1F4EF",
+    fontSize: 15,
     fontWeight: "700",
     includeFontPadding: false,
   },
   languageDetail: {
-    alignSelf: "stretch",
-    color: "#B9C4B8",
-    fontSize: 12,
+    color: "#87968A",
+    fontSize: 11,
     fontWeight: "500",
     includeFontPadding: false,
   },
   languageCheck: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    borderRadius: 14,
+    borderColor: "rgba(255,255,255,0.22)",
+    borderRadius: 12,
   },
   languageCheckSelected: {
     borderColor: Colors.blue,
     backgroundColor: Colors.blue,
   },
   introFeatures: {
-    gap: 6,
-    marginTop: 18,
-    padding: 9,
+    gap: 8,
+    marginTop: 22,
+    padding: 13,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    borderRadius: 18,
-    backgroundColor: "#132019",
+    borderColor: "rgba(255,255,255,0.07)",
+    borderRadius: 22,
+    backgroundColor: "#101C15",
   },
   introFeature: {
-    minHeight: 38,
+    minHeight: 45,
     flexDirection: "row",
     alignItems: "center",
-    gap: 11,
+    gap: 12,
   },
   introFeatureIcon: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 11,
-    backgroundColor: "rgba(214,179,106,0.14)",
+    borderRadius: 13,
+    backgroundColor: "rgba(214,179,106,0.12)",
   },
-  introFeatureCopy: { flex: 1, gap: 1 },
-  introFeatureTitle: { color: "#F4F1E8", fontSize: 12, fontWeight: "700" },
-  introFeatureDetail: { color: "#A5B0A4", fontSize: 11 },
+  introFeatureCopy: { flex: 1, gap: 3 },
+  introFeatureTitle: { color: "#EFF3EE", fontSize: 12, fontWeight: "700" },
+  introFeatureDetail: { color: "#89978C", fontSize: 11 },
   textRight: { textAlign: "right", writingDirection: "rtl" },
-  permissionStep: { flex: 1, justifyContent: "center", paddingVertical: 36 },
-  nameStep: { flex: 1, justifyContent: "center", paddingVertical: 36 },
-  paletteStep: { justifyContent: "center", paddingVertical: 12 },
+  permissionStep: { flex: 1, justifyContent: "center", paddingVertical: 22 },
+  nameStep: { flex: 1, justifyContent: "center", paddingVertical: 24 },
+  paletteStep: { justifyContent: "center", paddingVertical: 8 },
   paletteHero: {
-    height: 154,
+    height: 172,
     overflow: "hidden",
     justifyContent: "flex-end",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
-    borderRadius: 22,
+    borderRadius: 26,
     backgroundColor: "#101D3A",
   },
   paletteHeroImage: {
@@ -1283,49 +1344,49 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  paletteHeroCopy: { padding: 16 },
+  paletteHeroCopy: { padding: 18 },
   paletteHeroTitle: {
     color: "#FFFFFF",
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "800",
     lineHeight: 28,
   },
   paletteHeroDescription: {
     color: "#D5DCF4",
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
   },
-  paletteOptions: { gap: 10, flexDirection: "column", marginTop: 14 },
+  paletteOptions: { gap: 10, flexDirection: "column", marginTop: 16 },
   paletteOption: {
-    minHeight: 106,
+    minHeight: 112,
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
-    padding: 10,
-    borderRadius: 18,
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
     shadowOffset: { width: 0, height: 0 },
   },
-  paletteOptionCopy: { flex: 1, minWidth: 0, gap: 5 },
+  paletteOptionCopy: { flex: 1, minWidth: 0, gap: 6 },
   paletteOptionHeading: { flexDirection: "row", alignItems: "center", gap: 7 },
   paletteColorDot: { width: 9, height: 9, borderWidth: 1, borderRadius: 5 },
-  paletteSwatches: { flexDirection: "row", alignItems: "center", marginTop: 1 },
+  paletteSwatches: { flexDirection: "row", alignItems: "center", marginTop: 3 },
   paletteSwatch: {
-    width: 15,
-    height: 15,
-    marginRight: -3,
+    width: 16,
+    height: 16,
+    marginRight: -2,
     borderWidth: 1,
     borderRadius: 8,
   },
   paletteName: { flexShrink: 1, fontSize: 14, fontWeight: "700" },
-  paletteDescription: { fontSize: 10, lineHeight: 14 },
+  paletteDescription: { fontSize: 11, lineHeight: 15 },
   palettePreview: {
-    width: 92,
-    height: 82,
+    width: 96,
+    height: 86,
     justifyContent: "space-between",
-    padding: 7,
+    padding: 8,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   palettePreviewHeader: {
     flexDirection: "row",
@@ -1334,7 +1395,7 @@ const styles = StyleSheet.create({
   },
   palettePreviewDot: { width: 4, height: 4, borderRadius: 2 },
   palettePreviewArabic: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "700",
     textAlign: "center",
   },
@@ -1344,98 +1405,100 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 5,
   },
-  palettePreviewLabel: { fontSize: 7, fontWeight: "700", textAlign: "center" },
+  palettePreviewLabel: { fontSize: 8, fontWeight: "700", textAlign: "center" },
   paletteSelectedCheck: { flexShrink: 0 },
   nameInput: {
-    minHeight: 54,
-    marginTop: 24,
-    paddingHorizontal: 16,
+    minHeight: 58,
+    marginTop: 26,
+    paddingHorizontal: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-    borderRadius: 16,
-    backgroundColor: "#16231B",
-    color: "#F4F1E8",
+    borderColor: "rgba(255,255,255,0.12)",
+    borderRadius: 18,
+    backgroundColor: "#111D16",
+    color: "#F1F4EF",
     fontSize: 16,
   },
   permissionIcon: {
-    width: 82,
-    height: 82,
+    width: 68,
+    height: 68,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 26,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(214,179,106,0.28)",
-    backgroundColor: "rgba(214,179,106,0.12)",
-    marginBottom: 28,
+    borderColor: "rgba(214,179,106,0.24)",
+    backgroundColor: "rgba(214,179,106,0.1)",
+    marginBottom: 24,
   },
   statusCard: {
-    minHeight: 54,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    marginTop: 24,
-    borderRadius: 16,
-    backgroundColor: "#16231B",
+    gap: 11,
+    paddingHorizontal: 15,
+    marginTop: 20,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "#111D16",
   },
   privacyNote: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginTop: 15,
+    gap: 9,
+    marginTop: 14,
   },
-  privacyNoteText: { flex: 1, color: "#A8B0AA", fontSize: 12, lineHeight: 18 },
+  privacyNoteText: { flex: 1, color: "#98A59A", fontSize: 12, lineHeight: 18 },
   preferenceRow: {
-    minHeight: 66,
+    minHeight: 76,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 11,
-    borderRadius: 15,
+    gap: 12,
+    paddingHorizontal: 13,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "#132019",
+    borderColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "#101C15",
   },
   preferenceIcon: {
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
-    backgroundColor: "rgba(214,179,106,0.12)",
+    borderRadius: 14,
+    backgroundColor: "rgba(214,179,106,0.1)",
   },
-  preferenceCopy: { flex: 1, gap: 3 },
-  preferenceTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  preferenceTitleRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  preferenceTextGroup: { flex: 1, minWidth: 0, gap: 4 },
   preferenceTitle: {
     flex: 1,
-    color: "#F4F1E8",
+    color: "#F1F4EF",
     fontSize: 13,
     fontWeight: "700",
   },
-  preferenceDetail: { color: "#8F8F8F", fontSize: 11 },
+  preferenceDetail: { color: "#87968A", fontSize: 11 },
   switchTrack: {
-    width: 42,
-    height: 25,
+    width: 44,
+    height: 26,
     justifyContent: "center",
     paddingHorizontal: 3,
     borderRadius: 13,
-    backgroundColor: "#414141",
+    backgroundColor: "#344239",
   },
   switchTrackOn: { backgroundColor: Colors.blue },
   switchThumb: {
-    width: 19,
-    height: 19,
+    width: 20,
+    height: 20,
     borderRadius: 10,
-    backgroundColor: "#F4F1E8",
+    backgroundColor: "#F7F8F5",
   },
   switchThumbOn: { alignSelf: "flex-end" },
-  statusText: { color: "#D1D1D1", fontSize: 13, fontWeight: "600" },
+  statusText: { color: "#D5DDD6", fontSize: 13, fontWeight: "600" },
   permissionButton: {
-    minHeight: 52,
+    minHeight: 54,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 13,
-    borderRadius: 16,
+    marginTop: 14,
+    borderRadius: 18,
     backgroundColor: Colors.blue,
   },
   permissionButtonEnabled: { backgroundColor: "#23402E" },
@@ -1445,10 +1508,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   optionalNote: {
-    color: "#829084",
+    color: "#87968A",
     fontSize: 12,
     lineHeight: 18,
-    marginTop: 13,
+    marginTop: 14,
   },
   footer: {
     position: "absolute",
@@ -1456,56 +1519,54 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 2,
-    paddingTop: 7,
-    paddingBottom: 12,
-    backgroundColor: "#0B1511",
+    paddingHorizontal: 22,
+    paddingTop: 13,
+    paddingBottom: 14,
+    backgroundColor: "#09130F",
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.06)",
+    borderTopColor: "rgba(255,255,255,0.08)",
   },
   progressDots: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: 7,
-    marginBottom: 14,
+    gap: 6,
+    marginBottom: 13,
   },
   progressDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#4A4A4A",
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#29372D",
   },
-  progressDotActive: { width: 20, backgroundColor: Colors.blue },
+  progressDotActive: { backgroundColor: Colors.blue },
   continueButton: {
-    minHeight: 54,
+    minHeight: 58,
     overflow: "hidden",
-    borderRadius: 50,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    borderRadius: 20,
   },
   buttonGradient: {
-    minHeight: 52,
+    minHeight: 58,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
   },
-  continueText: { color: "white", fontSize: 17, fontWeight: "800" },
+  continueText: { color: "white", fontSize: 16, fontWeight: "800" },
   continueArrow: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     color: "white",
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 16,
   },
   skipButton: {
-    minHeight: 40,
+    minHeight: 38,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 3,
+    marginTop: 5,
   },
-  skipText: { color: "#A5B0A4", fontSize: 13, fontWeight: "600" },
+  skipText: { color: "#A0ADA2", fontSize: 13, fontWeight: "600" },
   errorText: { color: "#FFB4A9", fontSize: 13, lineHeight: 19, marginTop: 12 },
-  pressed: { opacity: 0.78, },
+  pressed: { opacity: 0.78 },
   disabled: { opacity: 0.65 },
 });
